@@ -1,0 +1,40 @@
+/* Chat side panel: normal order (messages top, input bottom) */
+
+/* Make the chat fill its container */
+.chat-reversed .copilotKitChat {
+  height: 100%;
+}
+
+/* Scrollable message area */
+.chat-reversed .copilotKitMessages {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+/* Compact input container */
+.chat-reversed .copilotKitInputContainer {
+  padding: 4px 8px;
+}
+
+/* Compact single-line input — auto-grows as user types */
+.chat-reversed .copilotKitInput {
+  min-height: auto;
+  padding: 4px 8px;
+}
+
+/* Table cell textarea: show border on focus */
+table textarea:focus {
+  border-color: #b0c4de !important;
+  background: #fff !important;
+}
+
+/* Resize handle: visible on header hover */
+th:hover > div[style*="col-resize"] {
+  background: #c0c8d0 !important;
+}
+
+/* Floating save bar slide-up animation */
+@keyframes slideUp {
+  from { transform: translateX(-50%) translateY(20px); opacity: 0; }
+  to { transform: translateX(-50%) translateY(0); opacity: 1; }
+}
