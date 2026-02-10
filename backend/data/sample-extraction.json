@@ -1,0 +1,66 @@
+{
+  "extraction_confidence": "high",
+  "missing_critical": [],
+  "ambiguities": [],
+  "sender": {
+    "name": "Amine Rachdi",
+    "company": "RegulX",
+    "email": "inquiries@realtimetypeapprovals.com"
+  },
+  "end_customer": {
+    "company_name": "Client of SGS",
+    "is_same_as_sender": false
+  },
+  "product": {
+    "product_type": "4G T-Box",
+    "description": "4G T-Box product with GNSS",
+    "features": ["4G", "GNSS"]
+  },
+  "target_markets": [
+    { "country": "Benin", "country_code": "BJ", "confidence": "certain" },
+    { "country": "Burkina Faso", "country_code": "BF", "confidence": "certain" },
+    { "country": "Cape Verde", "country_code": "CV", "confidence": "certain" },
+    { "country": "Côte d'Ivoire", "country_code": "CI", "confidence": "certain" },
+    { "country": "The Gambia", "country_code": "GM", "confidence": "certain" },
+    { "country": "Ghana", "country_code": "GH", "confidence": "certain" },
+    { "country": "Guinea", "country_code": "GN", "confidence": "certain" },
+    { "country": "Guinea-Bissau", "country_code": "GW", "confidence": "certain" },
+    { "country": "Libya", "country_code": "LY", "confidence": "certain" },
+    { "country": "Mali", "country_code": "ML", "confidence": "certain" },
+    { "country": "Mauritania", "country_code": "MR", "confidence": "certain" },
+    { "country": "Niger", "country_code": "NE", "confidence": "certain" },
+    { "country": "Nigeria", "country_code": "NG", "confidence": "certain" },
+    { "country": "Senegal", "country_code": "SN", "confidence": "certain" },
+    { "country": "Sierra Leone", "country_code": "SL", "confidence": "certain" },
+    { "country": "Togo", "country_code": "TG", "confidence": "certain" }
+  ],
+  "line_items": [
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Benin", "country_code": "BJ", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Burkina Faso", "country_code": "BF", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Cape Verde", "country_code": "CV", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Côte d'Ivoire", "country_code": "CI", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "The Gambia", "country_code": "GM", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Ghana", "country_code": "GH", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Guinea", "country_code": "GN", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Guinea-Bissau", "country_code": "GW", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Libya", "country_code": "LY", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Mali", "country_code": "ML", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Mauritania", "country_code": "MR", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Niger", "country_code": "NE", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Nigeria", "country_code": "NG", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Senegal", "country_code": "SN", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Sierra Leone", "country_code": "SL", "service_type": "new", "quantity": 1 },
+    { "model": "4G T-Box", "model_source": "product_type", "country": "Togo", "country_code": "TG", "service_type": "new", "quantity": 1 }
+  ],
+  "products_summary": {
+    "total_models_count": 1,
+    "product_type": "4G T-Box",
+    "models_listed": false,
+    "eu_certified": false
+  },
+  "questions": [
+    "Please advise all of the countries that requires local test or sample inspection, and advise what kind of accessories will be needed",
+    "Kindly share the quotation with lead time and sample/accessory requirement for Niger",
+    "Also could you please advise if any of these countries has any special requirement for 4G products?"
+  ]
+}
