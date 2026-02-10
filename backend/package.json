@@ -15,9 +15,11 @@
     "@mastra/libsql": "^1.2.0",
     "@mastra/memory": "^1.1.0",
     "@mastra/observability": "^1.2.0",
+    "papaparse": "^5.5.3",
     "zod": "^3.24.0"
   },
   "devDependencies": {
+    "@types/papaparse": "^5.5.2",
     "mastra": "^1.2.0",
     "typescript": "^5.7.0"
   }

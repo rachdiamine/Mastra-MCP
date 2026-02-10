@@ -3,6 +3,7 @@ import { Observability, DefaultExporter } from '@mastra/observability';
 import { LibSQLStore } from '@mastra/libsql';
 import { processTicketRoute, ticketStatusRoute, resumeTicketRoute } from './routes/ticket-routes.js';
 import { reviewPageRoute } from './routes/review-page.js';
+import { quoteReviewPageRoute } from './routes/quote-review-page.js';
 import { ticketProcessingWorkflow } from './workflows/ticket-processing.js';
 
 
@@ -31,6 +32,7 @@ export const mastra = new Mastra({
       ticketStatusRoute,
       resumeTicketRoute,
       reviewPageRoute,
+      quoteReviewPageRoute,
     ],
   },
 });
