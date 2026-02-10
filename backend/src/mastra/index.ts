@@ -1,7 +1,8 @@
 import { Mastra } from '@mastra/core/mastra';
 import { Observability, DefaultExporter } from '@mastra/observability';
 import { LibSQLStore } from '@mastra/libsql';
-import { processTicketRoute, resumeTicketRoute } from './routes/ticket-routes.js';
+import { processTicketRoute, ticketStatusRoute, resumeTicketRoute } from './routes/ticket-routes.js';
+import { reviewPageRoute } from './routes/review-page.js';
 import { ticketProcessingWorkflow } from './workflows/ticket-processing.js';
 
 
@@ -27,7 +28,9 @@ export const mastra = new Mastra({
     },
     apiRoutes: [
       processTicketRoute,
+      ticketStatusRoute,
       resumeTicketRoute,
+      reviewPageRoute,
     ],
   },
 });

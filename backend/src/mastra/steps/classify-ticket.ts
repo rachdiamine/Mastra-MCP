@@ -35,7 +35,7 @@ export const classifyTicketStep = createStep({
       console.log('[classify-ticket] Classification result:', JSON.stringify(classification, null, 2));
 
       // Suspend if confidence is low
-      if (classification.confidence < 0.5) {
+      if (classification.confidence < 1) {
         console.log(`[classify-ticket] Low confidence (${classification.confidence}), suspending for human review`);
         return await suspend({
           reason: `Low confidence (${classification.confidence}). Please confirm or correct the classification.`,

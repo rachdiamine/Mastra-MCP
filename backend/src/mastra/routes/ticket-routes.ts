@@ -8,13 +8,52 @@ export const processTicketRoute = registerApiRoute('/tickets/process', {
     const workflow = mastra.getWorkflow('ticketProcessingWorkflow');
     const run = await workflow.createRun();
     console.log(`[ticket-process] Started workflow run: ${run.runId}`);
-    const result = await run.start({ inputData: { rawPayload: body } });
-    console.log(`[ticket-process] Run ${run.runId} finished with status: ${result.status}`);
-    if (result.status === 'suspended') {
-      console.log(`[ticket-process] Suspended steps:`, JSON.stringify(result.suspended));
-      console.log(`[ticket-process] Resume with: POST /tickets/resume {"runId":"${run.runId}","stepId":"classify-ticket","resumeData":{...}}`);
+
+    // Fire and forget — return runId immediately
+    run.start({ inputData: { rawPayload: body } }).then(result => {
+      console.log(`[ticket-process] Run ${run.runId} finished: ${result.status}`);
+      if (result.status === 'suspended') {
+        console.log(`[ticket-process] Review at: /review/${run.runId}`);
+      }
+    }).catch(err => {
+      console.error(`[ticket-process] Run ${run.runId} failed:`, err);
+    });
+
+    return c.json({ runId: run.runId, status: 'running' });
+  },
+});
+
+export const ticketStatusRoute = registerApiRoute('/tickets/:runId/status', {
+  method: 'GET',
+  handler: async (c) => {
+    const runId = c.req.param('runId');
+    const mastra = c.get('mastra');
+    const storage = mastra.getStorage();
+    const workflowStore = await storage?.getStore('workflows');
+    const snapshot = await workflowStore?.loadWorkflowSnapshot({
+      runId,
+      workflowName: 'ticket-processing',
+    });
+
+    if (!snapshot) {
+      return c.json({ runId, status: 'running' });
     }
-    return c.json({ runId: run.runId, status: result.status, result });
+
+    const status = snapshot.status;
+    const response: Record<string, any> = { runId, status };
+
+    if (status === 'suspended') {
+      const classifyStep = snapshot.context?.['classify-ticket'];
+      response.reviewUrl = `/review/${runId}`;
+      response.suspendedStep = 'classify-ticket';
+      response.suspendPayload = classifyStep?.suspendPayload;
+    }
+
+    if (status === 'success') {
+      response.result = snapshot.result;
+    }
+
+    return c.json(response);
   },
 });
 
