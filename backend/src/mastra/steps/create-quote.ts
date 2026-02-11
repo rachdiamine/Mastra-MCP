@@ -20,6 +20,7 @@ export const createQuoteStep = createStep({
     customerInfo: z.any(),
     quoteLines: z.any(),
     advisories: z.any().optional(),
+    unrecognizedTerms: z.array(z.string()).optional(),
     questions: z.array(z.string()),
     ticketUrl: z.string().optional(),
     savedState: z.any().optional(),
@@ -68,6 +69,11 @@ export const createQuoteStep = createStep({
       }
     }
 
+    // Collect unrecognized terms across all lines (deduplicated)
+    const allUnrecognizedTerms = [...new Set(
+      quoteLines.flatMap((ql: any) => ql.unrecognized_terms || []),
+    )];
+
     const customerInfo = {
       senderName: extraction.sender?.name || '',
       senderCompany: extraction.sender?.company || '',
@@ -88,6 +94,7 @@ export const createQuoteStep = createStep({
         customerInfo,
         quoteLines,
         advisories: allAdvisories,
+        unrecognizedTerms: allUnrecognizedTerms,
         questions: extraction.questions || [],
         ticketUrl: reducedTicket.webUrl,
         savedState: resumeData.confirmedQuote,
@@ -104,6 +111,7 @@ export const createQuoteStep = createStep({
       customerInfo,
       quoteLines,
       advisories: allAdvisories,
+      unrecognizedTerms: allUnrecognizedTerms,
       questions: extraction.questions || [],
       ticketUrl: reducedTicket.webUrl,
     });

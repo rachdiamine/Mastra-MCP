@@ -82,6 +82,11 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
     .error { color: #dc2626; padding: 1rem; background: #fef2f2; border-radius: 8px; margin-bottom: 1rem; }
     .success { color: #16a34a; padding: 1rem; background: #f0fdf4; border-radius: 8px; }
     .saved-banner { background: #ecfdf5; border: 1px solid #059669; color: #065f46; padding: 0.6rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem; }
+
+    /* Unmapped terms */
+    .unmapped-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .unmapped-tags code { background: #fef3c7; padding: 0.25rem 0.6rem; border-radius: 6px; font-size: 0.85rem; border: 1px solid #fbbf24; }
+    .badge { background: #fbbf24; color: #92400e; font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: 10px; margin-left: 0.5rem; font-weight: 500; }
   </style>
 </head>
 <body>
@@ -96,6 +101,7 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
     let allEntries = {};
     let globalDiscount = 0;
     let savedState = null;
+    let unrecognizedTerms = [];
 
     async function init() {
       const app = document.getElementById('app');
@@ -117,6 +123,7 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
         quoteLines = sp.quoteLines || [];
         const questions = sp.questions || [];
         const advisories = sp.advisories || [];
+        unrecognizedTerms = sp.unrecognizedTerms || [];
         savedState = sp.savedState || null;
 
         quoteLines.forEach(function(ql, i) {
@@ -139,9 +146,21 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
           advisories.forEach(function(adv) {
             var cls = adv.severity === 'blocker' ? 'blocker' : 'conditional';
             var icon = adv.severity === 'blocker' ? '&#9888;' : '&#9432;';
-            advHtml += '<div class="advisory ' + cls + '"><span class="advisory-icon">' + icon + '</span><span>' + esc(adv.message) + '</span></div>';
+            advHtml += '<div class="advisory ' + cls + '"><span class="advisory-icon">' + icon + '</span><span><strong>' + esc(adv.ruleName || adv.ruleId) + '</strong>: ' + esc(adv.message) + '</span></div>';
           });
           advHtml += '</div>';
+        }
+
+        // --- Unmapped Terms Card (read-only — mapping handled by moderator workflow) ---
+        var unmappedHtml = '';
+        if (unrecognizedTerms.length > 0) {
+          unmappedHtml = '<div class="card" id="unmapped-card"><h2>Unmapped Terms <span class="badge">' + unrecognizedTerms.length + '</span></h2>';
+          unmappedHtml += '<p class="reason">These terms from the extraction didn\\\'t match any known alias in the lexicon.</p>';
+          unmappedHtml += '<div class="unmapped-tags">';
+          unrecognizedTerms.forEach(function(term) {
+            unmappedHtml += '<code>' + esc(term) + '</code>';
+          });
+          unmappedHtml += '</div></div>';
         }
 
         // --- Customer Info Card ---
@@ -154,7 +173,7 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
 
         // --- Quote Lines Table ---
         var tableHtml = '<div class="card"><h2>Quote Lines</h2><p class="reason">' + esc(sp.reason || '') + '</p><div class="table-wrap"><table>';
-        tableHtml += '<thead><tr><th class="chk-col"><input type="checkbox" id="select-all" checked onchange="toggleAll()"></th><th></th><th>Model</th><th>Country</th><th>Service</th><th>Pricelist Item</th><th>Price (USD)</th><th>Lead (wk)</th><th>Disc %</th><th>Total</th><th>Notes</th></tr></thead><tbody>';
+        tableHtml += '<thead><tr><th class="chk-col"><input type="checkbox" id="select-all" checked onchange="toggleAll()"></th><th></th><th>Model</th><th>Country</th><th>Service</th><th>Pricelist Item</th><th>Price (USD)</th><th>Lead (wk)</th><th>Disc ($)</th><th>Total</th><th>Notes</th></tr></thead><tbody>';
 
         quoteLines.forEach(function(ql, i) {
           var sel = ql.selectedEntry;
@@ -167,7 +186,7 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
           // Restore from savedState if available
           var savedLine = savedState && savedState.lines ? savedState.lines[i] : null;
           var restoredPrice = savedLine ? savedLine.price : price;
-          var restoredDisc = savedLine ? savedLine.discountPercent : 0;
+          var restoredDisc = savedLine ? savedLine.discount : 0;
           var restoredNote = savedLine ? (savedLine.comment || '') : '';
           var restoredChecked = savedLine ? (savedLine.selected !== false) : true;
           var restoredItemId = savedLine ? savedLine.selectedItemId : (sel ? sel.itemId : null);
@@ -199,7 +218,7 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
 
           tableHtml += '<td><input type="number" id="price-' + i + '" value="' + restoredPrice + '" min="0" step="50" onchange="recalc()"></td>';
           tableHtml += '<td id="lead-' + i + '">' + esc(lead) + '</td>';
-          tableHtml += '<td><input type="number" id="disc-' + i + '" value="' + restoredDisc + '" min="0" max="100" step="1" onchange="recalc()"></td>';
+          tableHtml += '<td><input type="number" id="disc-' + i + '" value="' + restoredDisc + '" min="0" step="50" onchange="recalc()"></td>';
           tableHtml += '<td class="line-total" id="total-' + i + '">$0.00</td>';
           tableHtml += '<td><input type="text" class="note-input" id="note-' + i + '" value="' + esc(restoredNote) + '" placeholder="Notes..."></td>';
           tableHtml += '</tr>';
@@ -209,8 +228,8 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
 
         tableHtml += '<div class="totals-row">';
         tableHtml += '<span class="selected-count" id="selected-count"></span>';
-        tableHtml += '<label for="global-disc">Global Discount %</label>';
-        tableHtml += '<input type="number" id="global-disc" value="' + (savedState ? savedState.globalDiscountPercent || 0 : 0) + '" min="0" max="100" step="1" onchange="recalc()">';
+        tableHtml += '<label for="global-disc">Global Discount ($)</label>';
+        tableHtml += '<input type="number" id="global-disc" value="' + (savedState ? savedState.globalDiscount || 0 : 0) + '" min="0" step="50" onchange="recalc()">';
         tableHtml += '<span class="grand-total">Total: $<span id="grand-total">0.00</span></span>';
         tableHtml += '</div></div>';
 
@@ -231,7 +250,7 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
         btnHtml += '<button class="btn-generate" id="generate-btn" onclick="submitQuote(\\'generate\\')">Generate</button>';
         btnHtml += '</div><div id="result"></div></div>';
 
-        app.innerHTML = bannerHtml + advHtml + custHtml + tableHtml + questHtml + btnHtml;
+        app.innerHTML = bannerHtml + advHtml + unmappedHtml + custHtml + tableHtml + questHtml + btnHtml;
         recalc();
 
       } catch (err) {
@@ -284,7 +303,7 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
         var price = parseFloat(document.getElementById('price-' + i).value) || 0;
         var disc = parseFloat(document.getElementById('disc-' + i).value) || 0;
         var qty = ql.quantity || 1;
-        var lineTotal = price * qty * (1 - disc / 100);
+        var lineTotal = (price * qty) - disc;
         document.getElementById('total-' + i).textContent = '$' + lineTotal.toFixed(2);
         if (checked) {
           subtotal += lineTotal;
@@ -293,7 +312,7 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
       });
 
       globalDiscount = parseFloat(document.getElementById('global-disc').value) || 0;
-      var grand = subtotal * (1 - globalDiscount / 100);
+      var grand = subtotal - globalDiscount;
       document.getElementById('grand-total').textContent = grand.toFixed(2);
       document.getElementById('selected-count').textContent = selectedCount + ' of ' + quoteLines.length + ' selected';
     }
@@ -325,8 +344,8 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
           sampleNeeded: entry ? entry.sampleNeeded : '',
           validityYears: entry ? entry.validityYears : '',
           requirements: entry ? entry.requirements : '',
-          discountPercent: disc,
-          lineTotal: price * qty * (1 - disc / 100),
+          discount: disc,
+          lineTotal: (price * qty) - disc,
           comment: comment,
         };
       });
@@ -342,7 +361,7 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
 
       return {
         lines: lines,
-        globalDiscountPercent: globalDiscount,
+        globalDiscount: globalDiscount,
         grandTotal: parseFloat(document.getElementById('grand-total').textContent) || 0,
         questionsHandled: questionsHandled,
         reviewedAt: new Date().toISOString(),

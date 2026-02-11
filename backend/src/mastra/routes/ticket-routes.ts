@@ -25,10 +25,17 @@ export const ticketStatusRoute = registerApiRoute('/tickets/:runId/status', {
     const mastra = c.get('mastra');
     const storage = mastra.getStorage();
     const workflowStore = await storage?.getStore('workflows');
-    const snapshot = await workflowStore?.loadWorkflowSnapshot({
+    // Try both workflow names (full pipeline or standalone test)
+    let snapshot = await workflowStore?.loadWorkflowSnapshot({
       runId,
       workflowName: 'ticket-processing',
     });
+    if (!snapshot) {
+      snapshot = await workflowStore?.loadWorkflowSnapshot({
+        runId,
+        workflowName: 'quote-test',
+      });
+    }
 
     if (!snapshot) {
       return c.json({ runId, status: 'running' });
@@ -63,12 +70,19 @@ export const resumeTicketRoute = registerApiRoute('/tickets/resume', {
   handler: async (c) => {
     const { runId, stepId, resumeData } = await c.req.json();
     const mastra = c.get('mastra');
-    const workflow = mastra.getWorkflow('ticketProcessingWorkflow');
-    const run = await workflow.createRun({ runId });
-    const result = await run.resume({
-      step: stepId,
-      resumeData,
-    });
-    return c.json({ runId, status: result.status, result });
+    // Try ticket-processing first, fall back to quote-test
+    let workflow;
+    try {
+      workflow = mastra.getWorkflow('ticketProcessingWorkflow');
+      const run = await workflow.createRun({ runId });
+      const result = await run.resume({ step: stepId, resumeData });
+      return c.json({ runId, status: result.status, result });
+    } catch {
+      // Not a ticket-processing run — try quote-test
+      workflow = mastra.getWorkflow('quoteTestWorkflow');
+      const run = await workflow.createRun({ runId });
+      const result = await run.resume({ step: stepId, resumeData });
+      return c.json({ runId, status: result.status, result });
+    }
   },
 });

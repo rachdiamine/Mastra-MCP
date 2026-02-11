@@ -34,6 +34,7 @@ export interface QuoteLineMatch {
   matchConfidence: 'high' | 'medium' | 'low';
   matchReason: string;
   advisories: Advisory[];
+  unrecognized_terms: string[];
 }
 
 // ============================================================================
@@ -41,6 +42,12 @@ export interface QuoteLineMatch {
 // ============================================================================
 
 let cachedEntries: PricelistEntry[] | null = null;
+
+/** Clear the in-memory pricelist cache so next call re-reads the CSV. */
+export function clearPricelistCache(): void {
+  cachedEntries = null;
+  console.log('[pricelist] Pricelist cache cleared');
+}
 
 export function loadPricelist(): PricelistEntry[] {
   if (cachedEntries) return cachedEntries;
@@ -159,6 +166,7 @@ export async function matchLineItems(
     let matchReason = 'Scheme-only match';
     let advisories: Advisory[] = [];
     let itemCategory: string | null = null;
+    let unrecognizedTerms: string[] = [];
 
     // Run rule engine if extraction data is available
     if (extraction) {
@@ -168,6 +176,7 @@ export async function matchLineItems(
       matchConfidence = ruleResult.matchConfidence;
       matchReason = ruleResult.matchReason;
       advisories = ruleResult.advisories;
+      unrecognizedTerms = profile.unrecognized_terms;
     }
 
     const selected = pickBestMatch(entries, item.service_type, itemCategory);
@@ -184,6 +193,7 @@ export async function matchLineItems(
       matchConfidence,
       matchReason,
       advisories,
+      unrecognized_terms: unrecognizedTerms,
     });
   }
 

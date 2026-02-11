@@ -15,6 +15,7 @@ import type { DeviceProfile } from './normalizer.js';
 // ============================================================================
 
 export interface Advisory {
+  ruleName: string;
   ruleId: string;
   severity: 'blocker' | 'conditional';
   message: string;
@@ -89,6 +90,12 @@ const stringContainsOperator = {
 // Main evaluation function
 // ============================================================================
 
+/** Clear the in-memory rule cache so next evaluation re-reads JSON files. */
+export function clearRuleCache(): void {
+  ruleCache.clear();
+  console.log('[rule-engine] Rule cache cleared');
+}
+
 export async function evaluateQuote(profile: DeviceProfile): Promise<RuleResult> {
   const countryRules = loadCountryRules(profile.country_code);
 
@@ -107,19 +114,26 @@ export async function evaluateQuote(profile: DeviceProfile): Promise<RuleResult>
   engine.addOperator(arrayContainsOperator.name, arrayContainsOperator.cb);
   engine.addOperator(stringContainsOperator.name, stringContainsOperator.cb);
 
-  // Add all rules from the country file
+  // Filter rules: skip expired or not-yet-active.
+  // valid_from / valid_to are optional — rules without dates always apply.
+  // To deprecate a rule, set valid_to to the end date (keeps audit trail).
+  const now = new Date();
   for (const rule of countryRules.rules) {
+    if (rule.valid_from && new Date(rule.valid_from) > now) continue;
+    if (rule.valid_to && new Date(rule.valid_to) < now) continue;
     engine.addRule(rule);
   }
 
   // Run engine against the device profile facts
-  const { events } = await engine.run(profile as any);
+  const { results } = await engine.run(profile as any);
 
-  // Process events: separate pricing from validation
+  // Process results: separate pricing from validation
   let itemCategory: string | null = null;
   const advisories: Advisory[] = [];
 
-  for (const event of events) {
+  for (const result of results) {
+    const event = result.event!;
+    const ruleName = (result as any).name || '';
     if (event.type === 'pricing' && event.params?.item_category) {
       // Take the first (highest priority) pricing match
       if (!itemCategory) {
@@ -127,7 +141,8 @@ export async function evaluateQuote(profile: DeviceProfile): Promise<RuleResult>
       }
     } else if (event.type === 'validation' && event.params) {
       advisories.push({
-        ruleId: event.params.rule_id || event.params.name || 'unknown',
+        ruleName,
+        ruleId: event.params.rule_id || ruleName || 'unknown',
         severity: event.params.severity || 'conditional',
         message: event.params.message || '',
       });
