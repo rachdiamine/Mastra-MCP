@@ -26,5 +26,11 @@ Thumbs.db
 # Claude Code
 .claude/
 
+# Sample/test data
+backend/data/sample/
+
+# Docs (keep architecture docs, ignore generated)
+docs/*.generated.md
+
 # Misc
 nul

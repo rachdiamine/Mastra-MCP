@@ -18,6 +18,46 @@ export const processTicketRoute = registerApiRoute('/tickets/process', {
   },
 });
 
+export const ticketStatusRoute = registerApiRoute('/tickets/:runId/status', {
+  method: 'GET',
+  handler: async (c) => {
+    const runId = c.req.param('runId');
+    const mastra = c.get('mastra');
+    const storage = mastra.getStorage();
+    const workflowStore = await storage?.getStore('workflows');
+    const snapshot = await workflowStore?.loadWorkflowSnapshot({
+      runId,
+      workflowName: 'ticket-processing',
+    });
+
+    if (!snapshot) {
+      return c.json({ runId, status: 'running' });
+    }
+
+    const status = snapshot.status;
+    const response: Record<string, any> = { runId, status };
+
+    if (status === 'suspended') {
+      const context = snapshot.context || {};
+      if (context['create-quote']?.suspendPayload) {
+        response.suspendedStep = 'create-quote';
+        response.suspendPayload = context['create-quote'].suspendPayload;
+        response.reviewUrl = `/quote-review/${runId}`;
+      } else if (context['classify-ticket']?.suspendPayload) {
+        response.suspendedStep = 'classify-ticket';
+        response.suspendPayload = context['classify-ticket'].suspendPayload;
+        response.reviewUrl = `/review/${runId}`;
+      }
+    }
+
+    if (status === 'success') {
+      response.result = snapshot.result;
+    }
+
+    return c.json(response);
+  },
+});
+
 export const resumeTicketRoute = registerApiRoute('/tickets/resume', {
   method: 'POST',
   handler: async (c) => {

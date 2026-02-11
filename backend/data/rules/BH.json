@@ -1,0 +1,21 @@
+{
+  "country": "Bahrain",
+  "defaultCategory": "regular",
+  "rules": [
+    {
+      "name": "bh-non-srd",
+      "priority": 10,
+      "conditions": {
+        "any": [
+          { "fact": "technologies", "operator": "arrayContains", "value": "lte" },
+          { "fact": "technologies", "operator": "arrayContains", "value": "5g_nr" },
+          { "fact": "technologies", "operator": "arrayContains", "value": "cellular" }
+        ]
+      },
+      "event": {
+        "type": "pricing",
+        "params": { "item_category": "Non SRD" }
+      }
+    }
+  ]
+}

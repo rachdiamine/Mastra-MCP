@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quote Review — TEST</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; padding: 1.5rem; color: #333; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); padding: 1.5rem; margin-bottom: 1.5rem; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    h2 { font-size: 1.15rem; margin-bottom: 0.8rem; color: #374151; }
+    .reason { color: #666; margin-bottom: 1rem; font-size: 0.95rem; }
+    .test-banner { background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; padding: 0.6rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem; font-weight: 500; }
+
+    /* Advisories */
+    .advisory { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.6rem 0.8rem; border-radius: 8px; margin-bottom: 0.5rem; font-size: 0.9rem; }
+    .advisory.blocker { background: #fef2f2; border-left: 4px solid #dc2626; color: #991b1b; }
+    .advisory.conditional { background: #fffbeb; border-left: 4px solid #f59e0b; color: #92400e; }
+    .advisory-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 0.1rem; }
+
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 2rem; font-size: 0.9rem; }
+    .info-grid dt { font-weight: 600; color: #6b7280; }
+    .info-grid dd { margin-bottom: 0.4rem; }
+    .info-grid a { color: #4f46e5; text-decoration: none; }
+    .info-grid a:hover { text-decoration: underline; }
+    .table-wrap { overflow-x: auto; margin-bottom: 1rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th { background: #f9fafb; text-align: left; padding: 0.6rem 0.5rem; border-bottom: 2px solid #e5e7eb; font-weight: 600; white-space: nowrap; }
+    th.chk-col { width: 36px; text-align: center; }
+    td { padding: 0.5rem; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+    td.chk-col { text-align: center; }
+    tr:hover td { background: #fafbff; }
+    tr.unchecked td { opacity: 0.45; }
+    td.model { font-weight: 500; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    td.country { white-space: nowrap; }
+
+    .conf-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; cursor: help; }
+    .conf-high { display: none; }
+    .conf-medium { background: #f59e0b; }
+    .conf-low { background: #dc2626; }
+
+    select { width: 100%; padding: 0.35rem 0.5rem; border: 1px solid #d1d5db; border-radius: 5px; font-size: 0.83rem; background: #fff; }
+    select:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 2px rgba(79,70,229,0.15); }
+    input[type="number"] { width: 80px; padding: 0.35rem 0.5rem; border: 1px solid #d1d5db; border-radius: 5px; font-size: 0.85rem; text-align: right; }
+    input[type="number"]:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 2px rgba(79,70,229,0.15); }
+    input[type="text"].note-input { width: 140px; padding: 0.35rem 0.5rem; border: 1px solid #d1d5db; border-radius: 5px; font-size: 0.83rem; }
+    input[type="text"].note-input:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 2px rgba(79,70,229,0.15); }
+    .line-total { font-weight: 600; white-space: nowrap; }
+    .no-match { color: #dc2626; font-style: italic; font-size: 0.83rem; }
+    .totals-row { display: flex; justify-content: flex-end; align-items: center; gap: 1.5rem; padding: 0.8rem 0; }
+    .totals-row label { font-weight: 600; font-size: 0.9rem; }
+    .grand-total { font-size: 1.3rem; font-weight: 700; color: #4f46e5; }
+    .selected-count { font-size: 0.85rem; color: #6b7280; }
+    .question-item { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.4rem 0; font-size: 0.9rem; }
+    .question-item input[type="checkbox"] { margin-top: 0.2rem; flex-shrink: 0; }
+    .btn-row { display: flex; justify-content: flex-end; gap: 0.75rem; padding-top: 0.5rem; }
+    button { padding: 0.75rem 2rem; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-save { background: #059669; color: #fff; }
+    .btn-save:hover:not(:disabled) { background: #047857; }
+    .btn-generate { background: #4f46e5; color: #fff; }
+    .btn-generate:hover:not(:disabled) { background: #4338ca; }
+    .success { color: #16a34a; padding: 1rem; background: #f0fdf4; border-radius: 8px; }
+    .error { color: #dc2626; padding: 1rem; background: #fef2f2; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div id="app" class="container"></div>
+
+  <script>
+    // ================================================================
+    // MOCK DATA — simulates what the backend would return
+    // ================================================================
+    var sp = {
+      reason: 'Quote draft ready for review. Please verify pricing and selections.',
+      customerInfo: {
+        senderName: 'John Smith',
+        senderCompany: 'TechDevice Corp',
+        senderEmail: 'john@techdevice.com',
+        endCustomer: 'MobileFirst Africa',
+        isSameAsSender: false,
+        ticketNumber: 'T-2025-1234',
+        ticketUrl: 'https://desk.zoho.com/ticket/123456',
+        subject: 'Certification inquiry - WiFi Router + 4G T-Box for African markets',
+      },
+      advisories: [
+        { ruleId: 'tn-4g-bands', severity: 'conditional', message: '4G certification in Tunisia requires support for both B1 and B20. Single-band devices are not eligible for approval.' },
+        { ruleId: 'tn-module-not-allowed', severity: 'blocker', message: 'Module-level approval is not available in Tunisia. Only full device certification is accepted.' },
+      ],
+      quoteLines: [
+        { model: 'AX211D2W', country: 'Nigeria', countryCode: 'NG', serviceType: 'new', quantity: 1, matchConfidence: 'medium', matchReason: 'No specific rule matched, using default: Autoradio', selectedEntry: { itemId: 101, displayName: '[Nig.1] KES Autoradio (new)', price: 2950, leadtimeWeeks: '6-8', sampleNeeded: 'Yes', validityYears: '1', requirements: 'FCC/CE report', sampleReturn: 'Yes' }, allEntries: [
+          { itemId: 101, displayName: '[Nig.1] KES Autoradio (new)', price: 2950, leadtimeWeeks: '6-8', sampleNeeded: 'Yes', validityYears: '1', requirements: 'FCC/CE report', sampleReturn: 'Yes' },
+          { itemId: 102, displayName: '[Nig.2] KES Smartphone (new)', price: 3500, leadtimeWeeks: '6-8', sampleNeeded: 'Yes', validityYears: '1', requirements: 'FCC/CE report', sampleReturn: 'Yes' },
+          { itemId: 103, displayName: '[Nig.3] KES Tablet (new)', price: 3800, leadtimeWeeks: '8-10', sampleNeeded: 'Yes', validityYears: '1', requirements: 'FCC/CE report', sampleReturn: 'Yes' },
+          { itemId: 104, displayName: '[Nig.4] KES laptop or desktop (new)', price: 4800, leadtimeWeeks: '8-10', sampleNeeded: 'Yes', validityYears: '1', requirements: 'FCC/CE report', sampleReturn: 'Yes' },
+        ], advisories: [] },
+        { model: 'AX211D2W', country: 'Tunisia', countryCode: 'TN', serviceType: 'new', quantity: 1, matchConfidence: 'high', matchReason: 'Rule matched: category → encryption', selectedEntry: { itemId: 201, displayName: '[Tun.1] Radio encryption (new)', price: 1800, leadtimeWeeks: '4-6', sampleNeeded: 'No', validityYears: '2', requirements: 'None', sampleReturn: 'N/A' }, allEntries: [
+          { itemId: 201, displayName: '[Tun.1] Radio encryption (new)', price: 1800, leadtimeWeeks: '4-6', sampleNeeded: 'No', validityYears: '2', requirements: 'None', sampleReturn: 'N/A' },
+          { itemId: 202, displayName: '[Tun.2] Radio no encryption (new)', price: 1200, leadtimeWeeks: '4-6', sampleNeeded: 'No', validityYears: '2', requirements: 'None', sampleReturn: 'N/A' },
+        ], advisories: [{ ruleId: 'tn-4g-bands', severity: 'conditional', message: '4G requires B1 and B20' }] },
+        { model: 'AX211D2W', country: 'Guinea', countryCode: 'GN', serviceType: 'new', quantity: 1, matchConfidence: 'medium', matchReason: 'No specific rule matched, using default: SRD Medical GPS', selectedEntry: { itemId: 301, displayName: '[Gui.1] SRD Medical GPS (new)', price: 1500, leadtimeWeeks: '6-8', sampleNeeded: 'No', validityYears: '1', requirements: 'None', sampleReturn: 'N/A' }, allEntries: [
+          { itemId: 301, displayName: '[Gui.1] SRD Medical GPS (new)', price: 1500, leadtimeWeeks: '6-8', sampleNeeded: 'No', validityYears: '1', requirements: 'None', sampleReturn: 'N/A' },
+          { itemId: 302, displayName: '[Gui.2] Smartphone Notebook (new)', price: 2200, leadtimeWeeks: '8-10', sampleNeeded: 'Yes', validityYears: '1', requirements: 'CE report', sampleReturn: 'Yes' },
+        ], advisories: [] },
+        { model: 'AX211D2W', country: 'Benin', countryCode: 'BJ', serviceType: 'new', quantity: 1, matchConfidence: 'high', matchReason: 'No country-specific rules (scheme-only match)', selectedEntry: { itemId: 401, displayName: '[Ben.1] Certificate (new)', price: 800, leadtimeWeeks: '3-4', sampleNeeded: 'No', validityYears: '3', requirements: 'None', sampleReturn: 'N/A' }, allEntries: [
+          { itemId: 401, displayName: '[Ben.1] Certificate (new)', price: 800, leadtimeWeeks: '3-4', sampleNeeded: 'No', validityYears: '3', requirements: 'None', sampleReturn: 'N/A' },
+          { itemId: 402, displayName: '[Ben.2] Certificate (renewal)', price: 600, leadtimeWeeks: '2-3', sampleNeeded: 'No', validityYears: '3', requirements: 'None', sampleReturn: 'N/A' },
+        ], advisories: [] },
+        { model: 'AX211D2W', country: 'Burundi', countryCode: 'BI', serviceType: 'new', quantity: 1, matchConfidence: 'high', matchReason: 'Rule matched: category → Non SRD', selectedEntry: { itemId: 501, displayName: '[Bur.1] Non SRD (new)', price: 1200, leadtimeWeeks: '6-8', sampleNeeded: 'No', validityYears: '1', requirements: 'None', sampleReturn: 'N/A' }, allEntries: [
+          { itemId: 501, displayName: '[Bur.1] Non SRD (new)', price: 1200, leadtimeWeeks: '6-8', sampleNeeded: 'No', validityYears: '1', requirements: 'None', sampleReturn: 'N/A' },
+          { itemId: 502, displayName: '[Bur.2] SRD regular (new)', price: 800, leadtimeWeeks: '6-8', sampleNeeded: 'No', validityYears: '1', requirements: 'None', sampleReturn: 'N/A' },
+        ], advisories: [] },
+        { model: 'AX211D2W', country: 'Cameroon', countryCode: 'CM', serviceType: 'new', quantity: 1, matchConfidence: 'low', matchReason: 'No pricing rule matched and no default category defined', selectedEntry: null, allEntries: [], advisories: [] },
+      ],
+      questions: [
+        'Do you provide FCC/CE test reports?',
+        'What is the expected timeline for the full batch?',
+      ],
+    };
+
+    var quoteLines = sp.quoteLines;
+    var allEntries = {};
+    var globalDiscount = 0;
+    var savedState = null;
+
+    quoteLines.forEach(function(ql, i) { allEntries[i] = ql.allEntries || []; });
+
+    function esc(s) {
+      if (!s) return '';
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    var app = document.getElementById('app');
+    var ci = sp.customerInfo;
+    var questions = sp.questions;
+    var advisories = sp.advisories || [];
+
+    var bannerHtml = '<div class="test-banner">Test mode — data is hardcoded mock. Buttons are disabled.</div>';
+
+    // Advisories panel
+    var advHtml = '';
+    if (advisories.length > 0) {
+      advHtml = '<div class="card"><h2>Advisories</h2>';
+      advisories.forEach(function(adv) {
+        var cls = adv.severity === 'blocker' ? 'blocker' : 'conditional';
+        var icon = adv.severity === 'blocker' ? '&#9888;' : '&#9432;';
+        advHtml += '<div class="advisory ' + cls + '"><span class="advisory-icon">' + icon + '</span><span>' + esc(adv.message) + '</span></div>';
+      });
+      advHtml += '</div>';
+    }
+
+    var custHtml = '<div class="card"><h2>Customer Information</h2><dl class="info-grid">';
+    custHtml += '<dt>Sender</dt><dd>' + esc(ci.senderName) + ' &mdash; ' + esc(ci.senderCompany) + '</dd>';
+    custHtml += '<dt>Email</dt><dd>' + esc(ci.senderEmail) + '</dd>';
+    custHtml += '<dt>End Customer</dt><dd>' + (ci.isSameAsSender ? 'Same as sender' : esc(ci.endCustomer || 'N/A')) + '</dd>';
+    custHtml += '<dt>Ticket</dt><dd><a href="' + esc(ci.ticketUrl || '#') + '" target="_blank">' + esc(ci.ticketNumber || '') + ' &mdash; ' + esc(ci.subject || '') + '</a></dd>';
+    custHtml += '</dl></div>';
+
+    var tableHtml = '<div class="card"><h2>Quote Lines</h2><p class="reason">' + esc(sp.reason) + '</p><div class="table-wrap"><table>';
+    tableHtml += '<thead><tr><th class="chk-col"><input type="checkbox" id="select-all" checked onchange="toggleAll()"></th><th></th><th>Model</th><th>Country</th><th>Service</th><th>Pricelist Item</th><th>Price (USD)</th><th>Lead (wk)</th><th>Disc %</th><th>Total</th><th>Notes</th></tr></thead><tbody>';
+
+    quoteLines.forEach(function(ql, i) {
+      var sel = ql.selectedEntry;
+      var entries = ql.allEntries || [];
+      var price = sel ? sel.price : 0;
+      var lead = sel ? sel.leadtimeWeeks : '';
+      var conf = ql.matchConfidence || 'high';
+      var reason = ql.matchReason || '';
+
+      tableHtml += '<tr id="row-' + i + '">';
+      tableHtml += '<td class="chk-col"><input type="checkbox" id="chk-' + i + '" checked onchange="onCheckChange(' + i + ')"></td>';
+
+      if (conf === 'high') {
+        tableHtml += '<td></td>';
+      } else {
+        tableHtml += '<td><span class="conf-dot conf-' + conf + '" title="' + esc(reason) + '"></span></td>';
+      }
+
+      tableHtml += '<td class="model" title="' + esc(ql.model) + '">' + esc(ql.model) + '</td>';
+      tableHtml += '<td class="country">' + esc(ql.country) + ' (' + esc(ql.countryCode) + ')</td>';
+      tableHtml += '<td>' + esc(ql.serviceType) + '</td>';
+
+      if (entries.length > 0) {
+        tableHtml += '<td><select id="sel-' + i + '" onchange="onItemChange(' + i + ')">';
+        entries.forEach(function(e) {
+          var selected = (sel && e.itemId === sel.itemId) ? ' selected' : '';
+          tableHtml += '<option value="' + e.itemId + '"' + selected + '>' + esc(e.displayName) + '</option>';
+        });
+        tableHtml += '</select></td>';
+      } else {
+        tableHtml += '<td class="no-match">No pricelist match</td>';
+      }
+
+      tableHtml += '<td><input type="number" id="price-' + i + '" value="' + price + '" min="0" step="50" onchange="recalc()"></td>';
+      tableHtml += '<td id="lead-' + i + '">' + esc(lead) + '</td>';
+      tableHtml += '<td><input type="number" id="disc-' + i + '" value="0" min="0" max="100" step="1" onchange="recalc()"></td>';
+      tableHtml += '<td class="line-total" id="total-' + i + '">$' + (price * (ql.quantity || 1)).toFixed(2) + '</td>';
+      tableHtml += '<td><input type="text" class="note-input" id="note-' + i + '" value="" placeholder="Notes..."></td>';
+      tableHtml += '</tr>';
+    });
+
+    tableHtml += '</tbody></table></div>';
+    tableHtml += '<div class="totals-row">';
+    tableHtml += '<span class="selected-count" id="selected-count"></span>';
+    tableHtml += '<label for="global-disc">Global Discount %</label>';
+    tableHtml += '<input type="number" id="global-disc" value="0" min="0" max="100" step="1" onchange="recalc()">';
+    tableHtml += '<span class="grand-total">Total: $<span id="grand-total">0.00</span></span>';
+    tableHtml += '</div></div>';
+
+    var questHtml = '';
+    if (questions.length > 0) {
+      questHtml = '<div class="card"><h2>Customer Questions</h2>';
+      questions.forEach(function(q, i) {
+        questHtml += '<div class="question-item"><input type="checkbox" id="q-' + i + '"><label for="q-' + i + '">' + esc(q) + '</label></div>';
+      });
+      questHtml += '</div>';
+    }
+
+    var btnHtml = '<div class="card"><div class="btn-row"><button class="btn-save" disabled title="Test mode">Save</button><button class="btn-generate" disabled title="Test mode">Generate</button></div></div>';
+
+    app.innerHTML = bannerHtml + advHtml + custHtml + tableHtml + questHtml + btnHtml;
+
+    function toggleAll() {
+      var allChecked = document.getElementById('select-all').checked;
+      quoteLines.forEach(function(ql, i) {
+        document.getElementById('chk-' + i).checked = allChecked;
+        document.getElementById('row-' + i).className = allChecked ? '' : 'unchecked';
+      });
+      recalc();
+    }
+
+    function onCheckChange(idx) {
+      var checked = document.getElementById('chk-' + idx).checked;
+      document.getElementById('row-' + idx).className = checked ? '' : 'unchecked';
+      var allChecked = true;
+      quoteLines.forEach(function(ql, i) {
+        if (!document.getElementById('chk-' + i).checked) allChecked = false;
+      });
+      document.getElementById('select-all').checked = allChecked;
+      recalc();
+    }
+
+    function onItemChange(idx) {
+      var sel = document.getElementById('sel-' + idx);
+      var itemId = parseInt(sel.value, 10);
+      var entries = allEntries[idx] || [];
+      var entry = entries.find(function(e) { return e.itemId === itemId; });
+      if (entry) {
+        document.getElementById('price-' + idx).value = entry.price;
+        document.getElementById('lead-' + idx).textContent = entry.leadtimeWeeks || '';
+      }
+      recalc();
+    }
+
+    function recalc() {
+      var subtotal = 0;
+      var selectedCount = 0;
+      quoteLines.forEach(function(ql, i) {
+        var checked = document.getElementById('chk-' + i).checked;
+        var price = parseFloat(document.getElementById('price-' + i).value) || 0;
+        var disc = parseFloat(document.getElementById('disc-' + i).value) || 0;
+        var qty = ql.quantity || 1;
+        var lineTotal = price * qty * (1 - disc / 100);
+        document.getElementById('total-' + i).textContent = '$' + lineTotal.toFixed(2);
+        if (checked) {
+          subtotal += lineTotal;
+          selectedCount++;
+        }
+      });
+      globalDiscount = parseFloat(document.getElementById('global-disc').value) || 0;
+      var grand = subtotal * (1 - globalDiscount / 100);
+      document.getElementById('grand-total').textContent = grand.toFixed(2);
+      document.getElementById('selected-count').textContent = selectedCount + ' of ' + quoteLines.length + ' selected';
+    }
+
+    recalc();
+  </script>
+</body>
+</html>

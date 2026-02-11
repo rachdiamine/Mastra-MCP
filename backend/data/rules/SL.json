@@ -1,0 +1,55 @@
+{
+  "country": "Sierra Leone",
+  "defaultCategory": "SRD",
+  "rules": [
+    {
+      "name": "sl-network-equipment",
+      "priority": 10,
+      "conditions": {
+        "any": [
+          { "fact": "category", "operator": "equal", "value": "network_equipment" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "base station" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "bts" }
+        ]
+      },
+      "event": {
+        "type": "pricing",
+        "params": { "item_category": "Network" }
+      }
+    },
+    {
+      "name": "sl-mobile",
+      "priority": 9,
+      "conditions": {
+        "any": [
+          { "fact": "category", "operator": "equal", "value": "smartphone" },
+          { "fact": "category", "operator": "equal", "value": "tablet" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "phone" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "tablet" }
+        ]
+      },
+      "event": {
+        "type": "pricing",
+        "params": { "item_category": "Mobile" }
+      }
+    },
+    {
+      "name": "sl-it-equipment",
+      "priority": 8,
+      "conditions": {
+        "any": [
+          { "fact": "category", "operator": "equal", "value": "laptop" },
+          { "fact": "category", "operator": "equal", "value": "desktop" },
+          { "fact": "category", "operator": "equal", "value": "router" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "laptop" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "router" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "server" }
+        ]
+      },
+      "event": {
+        "type": "pricing",
+        "params": { "item_category": "IT" }
+      }
+    }
+  ]
+}
