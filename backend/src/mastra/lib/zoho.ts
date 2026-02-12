@@ -19,14 +19,17 @@ function getConfig() {
   return { clientId, clientSecret, refreshToken, organizationId, accountsUrl, apiBase };
 }
 
-async function getAccessToken(): Promise<string> {
+export async function getAccessToken(): Promise<string> {
   if (cachedToken && Date.now() < cachedToken.expiresAt) {
     return cachedToken.accessToken;
   }
 
   const { clientId, clientSecret, refreshToken, accountsUrl } = getConfig();
 
-  const res = await fetch(`${accountsUrl}/oauth/v2/token`, {
+  const tokenUrl = `${accountsUrl}/oauth/v2/token`;
+  console.log('[zoho] Refreshing access token via %s', tokenUrl);
+
+  const res = await fetch(tokenUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -37,14 +40,16 @@ async function getAccessToken(): Promise<string> {
     }),
   });
 
+  const data = await res.json();
+
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Zoho OAuth failed (${res.status}): ${text}`);
+    console.error('[zoho] OAuth HTTP error %d: %s', res.status, JSON.stringify(data));
+    throw new Error(`Zoho OAuth failed (${res.status}): ${JSON.stringify(data)}`);
   }
 
-  const data = await res.json();
   if (data.error) {
-    throw new Error(`Zoho OAuth error: ${data.error}`);
+    console.error('[zoho] OAuth error response: %s', JSON.stringify(data));
+    throw new Error(`Zoho OAuth error: ${data.error} (${data.error_description || 'no description'})`);
   }
 
   cachedToken = {

@@ -10,8 +10,12 @@ export const reduceTicketStep = createStep({
   outputSchema: z.object({
     reducedTicket: z.any(),
   }),
-  execute: async ({ inputData }) => {
+  stateSchema: z.object({
+    reducedTicket: z.any().optional(),
+  }),
+  execute: async ({ inputData, state, setState }) => {
     const reduced = reduceTicketWebhook(inputData.rawPayload);
+    await setState({ ...state, reducedTicket: reduced });
     return { reducedTicket: reduced };
   },
 });

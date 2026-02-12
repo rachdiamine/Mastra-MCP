@@ -9,32 +9,43 @@ import { createStep } from '@mastra/core/workflows';
  * Used for testing rules without running the full pipeline.
  */
 
-// Adapter step: reshapes raw extraction into create-quote's expected input
+// Adapter step: writes fake reducedTicket/classification to state,
+// then outputs { extraction } to chain into create-quote's inputSchema.
 const prepareQuoteInput = createStep({
   id: 'prepare-quote-input',
   inputSchema: z.object({
     extraction: z.any(),
   }),
   outputSchema: z.object({
-    reducedTicket: z.any(),
-    classification: z.any(),
     extraction: z.any(),
   }),
-  execute: async ({ inputData }) => {
+  stateSchema: z.object({
+    reducedTicket: z.any().optional(),
+    classification: z.any().optional(),
+    extraction: z.any().optional(),
+  }),
+  execute: async ({ inputData, state, setState }) => {
     const extraction = inputData.extraction;
-    return {
-      reducedTicket: {
-        ticketNumber: 'TEST-RULES',
-        subject: 'Rule engine test',
-        webUrl: '#',
-        contact: { email: extraction.sender?.email || 'test@test.com' },
-      },
-      classification: {
-        category: 'quote_request',
-        confidence: 'high',
-      },
-      extraction,
+    const reducedTicket = {
+      ticketNumber: 'TEST-RULES',
+      subject: 'Rule engine test',
+      webUrl: '#',
+      contact: { email: extraction.sender?.email || 'test@test.com' },
     };
+    const classification = {
+      type: 'quote_request',
+      confidence: 1.0,
+    };
+
+    // Write all data to shared state so create-quote can read it
+    await setState({
+      ...state,
+      reducedTicket,
+      classification,
+      extraction,
+    });
+
+    return { extraction };
   },
 });
 
@@ -44,10 +55,25 @@ export const quoteTestWorkflow = createWorkflow({
     extraction: z.any(),
   }),
   outputSchema: z.object({
-    reducedTicket: z.any(),
-    classification: z.any(),
-    extraction: z.any(),
     quote: z.any(),
+  }),
+  stateSchema: z.object({
+    reducedTicket: z.any().optional(),
+    classification: z.any().optional(),
+    extraction: z.any().optional(),
+    deviceContext: z.object({
+      technologies: z.array(z.string()),
+      productType: z.string(),
+      hasWirelessModule: z.boolean(),
+      category: z.string(),
+      unrecognizedTerms: z.array(z.string()),
+      countries: z.array(z.string()),
+    }).optional(),
+    events: z.array(z.object({
+      type: z.string(),
+      timestamp: z.string(),
+      payload: z.any(),
+    })).optional(),
   }),
 })
   .then(prepareQuoteInput)

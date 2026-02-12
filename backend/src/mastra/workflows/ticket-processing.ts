@@ -11,10 +11,25 @@ export const ticketProcessingWorkflow = createWorkflow({
     rawPayload: z.any(),
   }),
   outputSchema: z.object({
-    reducedTicket: z.any(),
-    classification: z.any(),
-    extraction: z.any(),
     quote: z.any(),
+  }),
+  stateSchema: z.object({
+    reducedTicket: z.any().optional(),
+    classification: z.any().optional(),
+    extraction: z.any().optional(),
+    deviceContext: z.object({
+      technologies: z.array(z.string()),
+      productType: z.string(),
+      hasWirelessModule: z.boolean(),
+      category: z.string(),
+      unrecognizedTerms: z.array(z.string()),
+      countries: z.array(z.string()),
+    }).optional(),
+    events: z.array(z.object({
+      type: z.string(),
+      timestamp: z.string(),
+      payload: z.any(),
+    })).optional(),
   }),
 })
   .then(reduceTicketStep)

@@ -1,0 +1,8 @@
+{
+  "quote_request": "Quote::Quote customer",
+  "order": "Order",
+  "technical_question": "Question::Customer Question",
+  "complaint": "Problem::Customer Problem",
+  "general_inquiry": "Others",
+  "other": "Others"
+}

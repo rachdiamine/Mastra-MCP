@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Papa from 'papaparse';
-import { buildDeviceProfile } from './normalizer.js';
+import { buildDeviceProfile, type DeviceContext } from './normalizer.js';
 import { evaluateQuote, type Advisory } from './rule-engine.js';
 
 // ============================================================================
@@ -81,6 +81,12 @@ export function loadPricelist(): PricelistEntry[] {
   return cachedEntries;
 }
 
+/** Return sorted unique country codes that have active pricelist items. */
+export function getAvailableCountries(): string[] {
+  const entries = loadPricelist();
+  return [...new Set(entries.map((e) => e.countryCode))].sort();
+}
+
 // ============================================================================
 // MATCHING
 // ============================================================================
@@ -140,6 +146,7 @@ export async function matchLineItems(
   }>,
   pricelist: PricelistEntry[],
   extraction?: any,
+  deviceContextOverride?: DeviceContext,
 ): Promise<QuoteLineMatch[]> {
   const byCode = new Map<string, PricelistEntry[]>();
   for (const entry of pricelist) {
@@ -161,8 +168,25 @@ export async function matchLineItems(
     let itemCategory: string | null = null;
     let unrecognizedTerms: string[] = [];
 
-    if (extraction) {
-      const profile = buildDeviceProfile(extraction, item);
+    if (extraction || deviceContextOverride) {
+      let profile;
+      if (deviceContextOverride) {
+        // Use enriched device context (user-edited global fields)
+        // merged with per-line fields (country, service_type, model)
+        profile = {
+          country_code: code,
+          scheme: item.service_type || 'new',
+          category: deviceContextOverride.category,
+          technologies: deviceContextOverride.technologies,
+          has_wireless_module: deviceContextOverride.hasWirelessModule,
+          product_type_raw: deviceContextOverride.productType,
+          product_type_lower: deviceContextOverride.productType.toLowerCase(),
+          model_lower: item.model.toLowerCase(),
+          unrecognized_terms: deviceContextOverride.unrecognizedTerms || [],
+        };
+      } else {
+        profile = buildDeviceProfile(extraction, item);
+      }
       const ruleResult = await evaluateQuote(profile);
       itemCategory = ruleResult.itemCategory;
       matchConfidence = ruleResult.matchConfidence;

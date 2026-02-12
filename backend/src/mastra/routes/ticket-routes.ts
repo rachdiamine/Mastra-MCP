@@ -8,13 +8,19 @@ export const processTicketRoute = registerApiRoute('/tickets/process', {
     const workflow = mastra.getWorkflow('ticketProcessingWorkflow');
     const run = await workflow.createRun();
     console.log(`[ticket-process] Started workflow run: ${run.runId}`);
-    const result = await run.start({ inputData: { rawPayload: body } });
-    console.log(`[ticket-process] Run ${run.runId} finished with status: ${result.status}`);
-    if (result.status === 'suspended') {
-      console.log(`[ticket-process] Suspended steps:`, JSON.stringify(result.suspended));
-      console.log(`[ticket-process] Resume with: POST /tickets/resume {"runId":"${run.runId}","stepId":"classify-ticket","resumeData":{...}}`);
-    }
-    return c.json({ runId: run.runId, status: result.status, result });
+
+    // Fire-and-forget: start the workflow in the background
+    run.start({ inputData: { rawPayload: body } }).then((result) => {
+      console.log(`[ticket-process] Run ${run.runId} finished with status: ${result.status}`);
+      if (result.status === 'suspended') {
+        console.log(`[ticket-process] Suspended steps:`, JSON.stringify(result.suspended));
+      }
+    }).catch((err) => {
+      console.error(`[ticket-process] Run ${run.runId} failed:`, err.message);
+    });
+
+    // Return immediately with the runId
+    return c.json({ runId: run.runId, status: 'running' });
   },
 });
 
@@ -83,10 +89,12 @@ export const ticketStatusRoute = registerApiRoute('/tickets/:runId/status', {
         response.suspendedStep = 'create-quote';
         response.suspendPayload = context['create-quote'].suspendPayload;
         response.reviewUrl = `/quote-review/${runId}`;
+      } else if (context['extract-ticket']?.suspendPayload) {
+        response.suspendedStep = 'extract-ticket';
+        response.suspendPayload = context['extract-ticket'].suspendPayload;
       } else if (context['classify-ticket']?.suspendPayload) {
         response.suspendedStep = 'classify-ticket';
         response.suspendPayload = context['classify-ticket'].suspendPayload;
-        response.reviewUrl = `/review/${runId}`;
       }
     }
 

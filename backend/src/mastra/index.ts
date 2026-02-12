@@ -1,11 +1,12 @@
 import { Mastra } from '@mastra/core/mastra';
-import { Observability, DefaultExporter } from '@mastra/observability';
+import { Observability, DefaultExporter, SamplingStrategyType } from '@mastra/observability';
 import { LibSQLStore } from '@mastra/libsql';
 import { processTicketRoute, ticketStatusRoute, resumeTicketRoute } from './routes/ticket-routes.js';
 import { quoteReviewRoute } from './routes/quote-review-page.js';
 import { quoteTestRoute, zohoEstimateRoute } from './routes/quote-test-routes.js';
 import { adminReloadRoute, lexiconTermsRoute, lexiconMapRoute } from './routes/admin-routes.js';
 import { customerListRoute } from './routes/customer-routes.js';
+import { feedbackPageRoute, feedbackSubmitRoute } from './routes/feedback-page.js';
 import { ticketProcessingWorkflow } from './workflows/ticket-processing.js';
 import { quoteTestWorkflow } from './workflows/quote-test.js';
 
@@ -18,7 +19,7 @@ export const mastra = new Mastra({
     configs: {
       default: {
         serviceName: 'copilotkit-poc',
-        sampling: { type: 'always' },
+        sampling: { type: SamplingStrategyType.ALWAYS },
         exporters: [new DefaultExporter()],
         requestContextKeys: ['threadId', 'resourceId'],
       },
@@ -41,6 +42,8 @@ export const mastra = new Mastra({
       lexiconMapRoute,
       customerListRoute,
       zohoEstimateRoute,
+      feedbackPageRoute,
+      feedbackSubmitRoute,
     ],
   },
 });

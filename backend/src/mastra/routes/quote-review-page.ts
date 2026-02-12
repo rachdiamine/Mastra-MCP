@@ -92,6 +92,26 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
     .unmapped-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; }
     .unmapped-tags code { background: #fef3c7; padding: 0.25rem 0.6rem; border-radius: 6px; font-size: 0.85rem; border: 1px solid #fbbf24; }
     .badge { background: #fbbf24; color: #92400e; font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: 10px; margin-left: 0.5rem; font-weight: 500; }
+
+    /* Device Profile Editor */
+    .dp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 2rem; }
+    .dp-field { display: flex; flex-direction: column; gap: 0.3rem; }
+    .dp-field label { font-weight: 600; font-size: 0.85rem; color: #6b7280; }
+    .dp-field input[type="text"], .dp-field select { padding: 0.45rem 0.6rem; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.9rem; }
+    .dp-field input:focus, .dp-field select:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 2px rgba(79,70,229,0.15); }
+    .dp-checkbox { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem; }
+    .dp-checkbox input { width: 18px; height: 18px; }
+    .dp-checkbox label { font-weight: 500; font-size: 0.9rem; color: #333; }
+    .tech-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+    .tech-tag { display: inline-flex; align-items: center; gap: 0.3rem; background: #ede9fe; color: #5b21b6; padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.83rem; font-weight: 500; }
+    .tech-tag .remove-tag { cursor: pointer; font-size: 1rem; line-height: 1; color: #7c3aed; }
+    .tech-tag .remove-tag:hover { color: #dc2626; }
+    .tech-add-wrap { display: flex; gap: 0.3rem; align-items: center; }
+    .tech-add-wrap select { padding: 0.3rem 0.5rem; border: 1px solid #d1d5db; border-radius: 5px; font-size: 0.83rem; }
+    .tech-add-wrap button { padding: 0.3rem 0.6rem; background: #7c3aed; color: #fff; border: none; border-radius: 5px; font-size: 0.83rem; cursor: pointer; }
+    .tech-add-wrap button:hover { background: #6d28d9; }
+    .btn-reapply { background: #7c3aed; color: #fff; }
+    .btn-reapply:hover:not(:disabled) { background: #6d28d9; }
   </style>
 </head>
 <body>
@@ -109,16 +129,23 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
     let unrecognizedTerms = [];
     let customers = [];
     let currentEstimateResult = null;
+    let deviceContext = null;
+    let lexiconTerms = { technologies: [], categories: [] };
+    let currentTechnologies = [];
+    let availableCountries = [];
+    let currentCountries = [];
 
     async function init() {
       const app = document.getElementById('app');
       try {
-        var [statusRes, custRes] = await Promise.all([
+        var [statusRes, custRes, lexRes] = await Promise.all([
           fetch(API_BASE + '/tickets/' + RUN_ID + '/status'),
           fetch(API_BASE + '/customers'),
+          fetch(API_BASE + '/admin/lexicon-terms'),
         ]);
         var data = await statusRes.json();
         customers = await custRes.json();
+        lexiconTerms = await lexRes.json();
 
         if (data.status === 'running') {
           app.innerHTML = '<div class="container"><div class="card loading">Workflow still running... Refresh in a moment.</div></div>';
@@ -138,6 +165,10 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
         const advisories = sp.advisories || [];
         unrecognizedTerms = sp.unrecognizedTerms || [];
         savedState = sp.savedState || null;
+        deviceContext = sp.deviceContext || null;
+        currentTechnologies = deviceContext ? (deviceContext.technologies || []).slice() : [];
+        availableCountries = sp.availableCountries || [];
+        currentCountries = deviceContext ? (deviceContext.countries || []).slice() : [];
 
         quoteLines.forEach(function(ql, i) {
           allEntries[i] = ql.allEntries || [];
@@ -153,7 +184,13 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
         var infoHtml = '<div class="card"><h2>Quote Information</h2>';
 
         // Ticket row
-        infoHtml += '<div class="info-row"><span class="info-label">Ticket</span><span class="info-value"><a href="' + esc(deskUrl) + '" target="_blank">' + esc(ci.subject || ci.ticketNumber || '') + '</a></span></div>';
+        infoHtml += '<div class="info-row"><span class="info-label">Ticket</span><span class="info-value">';
+        infoHtml += '<a href="' + esc(deskUrl) + '" target="_blank">' + esc(ci.subject || ci.ticketNumber || '') + '</a>';
+        var ticketMeta = [];
+        if (ci.ticketNumber) ticketMeta.push('#' + esc(ci.ticketNumber));
+        if (ci.createdTime) ticketMeta.push(new Date(ci.createdTime).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }));
+        if (ticketMeta.length > 0) infoHtml += '<div style="color:#6b7280;font-size:0.85rem;margin-top:0.2rem">' + ticketMeta.join(' &middot; ') + '</div>';
+        infoHtml += '</span></div>';
 
         // Customer dropdown + address
         infoHtml += '<div class="info-row"><span class="info-label">Customer</span><span class="info-value">';
@@ -179,6 +216,75 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
 
         infoHtml += '</div>';
 
+        // --- Device Profile Card ---
+        var dpHtml = '<div class="card"><h2>Device Profile</h2><div class="dp-grid">';
+
+        // Technologies (tag editor)
+        dpHtml += '<div class="dp-field" style="grid-column: 1 / -1"><label>Technologies</label>';
+        dpHtml += '<div id="tech-tags-container" class="tech-tags">';
+        currentTechnologies.forEach(function(t) {
+          dpHtml += '<span class="tech-tag" data-tech="' + esc(t) + '">' + esc(t) + ' <span class="remove-tag" onclick="removeTech(this)">&times;</span></span>';
+        });
+        dpHtml += '</div>';
+        dpHtml += '<div class="tech-add-wrap" style="margin-top:0.4rem"><select id="tech-add-select">';
+        dpHtml += '<option value="">Add technology...</option>';
+        lexiconTerms.technologies.forEach(function(t) {
+          if (currentTechnologies.indexOf(t) === -1) {
+            dpHtml += '<option value="' + esc(t) + '">' + esc(t) + '</option>';
+          }
+        });
+        dpHtml += '</select><button onclick="addTech()">Add</button></div></div>';
+
+        // Countries (tag editor)
+        dpHtml += '<div class="dp-field" style="grid-column: 1 / -1"><label>Countries</label>';
+        dpHtml += '<div id="country-tags-container" class="tech-tags">';
+        currentCountries.forEach(function(c) {
+          dpHtml += '<span class="tech-tag" data-country="' + esc(c) + '" style="background:#dbeafe;color:#1e40af">' + esc(c) + ' <span class="remove-tag" onclick="removeCountry(this)" style="color:#3b82f6">&times;</span></span>';
+        });
+        dpHtml += '</div>';
+        dpHtml += '<div class="tech-add-wrap" style="margin-top:0.4rem"><select id="country-add-select">';
+        dpHtml += '<option value="">Add country...</option>';
+        availableCountries.forEach(function(c) {
+          if (currentCountries.indexOf(c) === -1) {
+            dpHtml += '<option value="' + esc(c) + '">' + esc(c) + '</option>';
+          }
+        });
+        dpHtml += '</select><button onclick="addCountry()">Add</button></div></div>';
+
+        // Product Type
+        dpHtml += '<div class="dp-field"><label>Product Type</label>';
+        dpHtml += '<input type="text" id="dp-product-type" value="' + esc(deviceContext ? deviceContext.productType : '') + '"></div>';
+
+        // Category
+        dpHtml += '<div class="dp-field"><label>Category</label>';
+        dpHtml += '<select id="dp-category">';
+        dpHtml += '<option value="">-- Select --</option>';
+        lexiconTerms.categories.forEach(function(cat) {
+          var sel = deviceContext && deviceContext.category === cat ? ' selected' : '';
+          dpHtml += '<option value="' + esc(cat) + '"' + sel + '>' + esc(cat) + '</option>';
+        });
+        dpHtml += '</select></div>';
+
+        // Has Wireless Module
+        dpHtml += '<div class="dp-field"><div class="dp-checkbox">';
+        dpHtml += '<input type="checkbox" id="dp-wireless"' + (deviceContext && deviceContext.hasWirelessModule ? ' checked' : '') + '>';
+        dpHtml += '<label for="dp-wireless">Has Wireless Module</label>';
+        dpHtml += '</div></div>';
+
+        // Unrecognized Terms (read-only)
+        if (unrecognizedTerms.length > 0) {
+          dpHtml += '<div class="dp-field" style="grid-column: 1 / -1"><label>Unrecognized Terms</label>';
+          dpHtml += '<div class="unmapped-tags">';
+          unrecognizedTerms.forEach(function(term) {
+            dpHtml += '<code>' + esc(term) + '</code>';
+          });
+          dpHtml += '</div></div>';
+        }
+
+        dpHtml += '</div>';
+        dpHtml += '<div style="display:flex;justify-content:flex-end;align-items:center;gap:1rem;margin-top:1rem"><span id="reapply-result"></span><button class="btn-reapply" id="reapply-btn" onclick="reapplyRules()">Reapply Rules</button></div>';
+        dpHtml += '</div>';
+
         // --- Advisories Panel ---
         var advHtml = '';
         if (advisories.length > 0) {
@@ -189,18 +295,6 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
             advHtml += '<div class="advisory ' + cls + '"><span class="advisory-icon">' + icon + '</span><span><strong>' + esc(adv.ruleName || adv.ruleId) + '</strong>: ' + esc(adv.message) + '</span></div>';
           });
           advHtml += '</div>';
-        }
-
-        // --- Unmapped Terms Card ---
-        var unmappedHtml = '';
-        if (unrecognizedTerms.length > 0) {
-          unmappedHtml = '<div class="card" id="unmapped-card"><h2>Unmapped Terms <span class="badge">' + unrecognizedTerms.length + '</span></h2>';
-          unmappedHtml += '<p class="reason">These terms from the extraction didn\\\'t match any known alias in the lexicon.</p>';
-          unmappedHtml += '<div class="unmapped-tags">';
-          unrecognizedTerms.forEach(function(term) {
-            unmappedHtml += '<code>' + esc(term) + '</code>';
-          });
-          unmappedHtml += '</div></div>';
         }
 
         // --- Quote Lines Table ---
@@ -286,10 +380,10 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
 
         // --- Save Button ---
         var btnHtml = '<div class="card"><div class="btn-row">';
-        btnHtml += '<button class="btn-save" id="save-btn" onclick="submitQuote()">Save</button>';
+        btnHtml += '<button class="btn-save" id="save-btn" onclick="submitQuote()">Save to Zoho</button>';
         btnHtml += '</div><div id="result"></div></div>';
 
-        app.innerHTML = infoHtml + tableHtml + advHtml + unmappedHtml + questHtml + btnHtml;
+        app.innerHTML = infoHtml + dpHtml + tableHtml + advHtml + questHtml + btnHtml;
         onCustomerChange();
         recalc();
 
@@ -461,6 +555,7 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
             stepId: 'create-quote',
             resumeData: {
               action: 'save',
+              deviceContext: getDeviceContext(),
               confirmedQuote: confirmedQuote,
               selectedCustomer: selectedCustomer,
               existingEstimate: currentEstimateResult || null,
@@ -484,6 +579,122 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
       } catch (err) {
         resultDiv.innerHTML = '<div class="error" style="margin-top:1rem">Failed: ' + err.message + '</div>';
         saveBtn.disabled = false;
+      }
+    }
+
+    function removeTech(el) {
+      var tag = el.parentElement;
+      var tech = tag.getAttribute('data-tech');
+      tag.remove();
+      currentTechnologies = currentTechnologies.filter(function(t) { return t !== tech; });
+      // Re-add to dropdown
+      var addSel = document.getElementById('tech-add-select');
+      if (addSel) {
+        var opt = document.createElement('option');
+        opt.value = tech;
+        opt.textContent = tech;
+        addSel.appendChild(opt);
+      }
+    }
+
+    function addTech() {
+      var addSel = document.getElementById('tech-add-select');
+      if (!addSel || !addSel.value) return;
+      var tech = addSel.value;
+      if (currentTechnologies.indexOf(tech) !== -1) return;
+      currentTechnologies.push(tech);
+      // Add tag to container
+      var container = document.getElementById('tech-tags-container');
+      var span = document.createElement('span');
+      span.className = 'tech-tag';
+      span.setAttribute('data-tech', tech);
+      span.innerHTML = esc(tech) + ' <span class="remove-tag" onclick="removeTech(this)">&times;</span>';
+      container.appendChild(span);
+      // Remove from dropdown
+      addSel.remove(addSel.selectedIndex);
+      addSel.value = '';
+    }
+
+    function removeCountry(el) {
+      var tag = el.parentElement;
+      var code = tag.getAttribute('data-country');
+      tag.remove();
+      currentCountries = currentCountries.filter(function(c) { return c !== code; });
+      var addSel = document.getElementById('country-add-select');
+      if (addSel) {
+        var opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = code;
+        addSel.appendChild(opt);
+      }
+    }
+
+    function addCountry() {
+      var addSel = document.getElementById('country-add-select');
+      if (!addSel || !addSel.value) return;
+      var code = addSel.value;
+      if (currentCountries.indexOf(code) !== -1) return;
+      currentCountries.push(code);
+      var container = document.getElementById('country-tags-container');
+      var span = document.createElement('span');
+      span.className = 'tech-tag';
+      span.setAttribute('data-country', code);
+      span.style.background = '#dbeafe';
+      span.style.color = '#1e40af';
+      span.innerHTML = esc(code) + ' <span class="remove-tag" onclick="removeCountry(this)" style="color:#3b82f6">&times;</span>';
+      container.appendChild(span);
+      addSel.remove(addSel.selectedIndex);
+      addSel.value = '';
+    }
+
+    function getDeviceContext() {
+      return {
+        technologies: currentTechnologies.slice(),
+        productType: (document.getElementById('dp-product-type') || {}).value || '',
+        hasWirelessModule: !!(document.getElementById('dp-wireless') || {}).checked,
+        category: (document.getElementById('dp-category') || {}).value || '',
+        countries: currentCountries.slice(),
+      };
+    }
+
+    async function reapplyRules() {
+      var reapplyBtn = document.getElementById('reapply-btn');
+      var resultDiv = document.getElementById('reapply-result');
+      reapplyBtn.disabled = true;
+      resultDiv.innerHTML = '';
+
+      try {
+        var confirmedQuote = buildQuoteData();
+        var selectedCustomer = getSelectedCustomer();
+        var res = await fetch(API_BASE + '/tickets/resume', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            runId: RUN_ID,
+            stepId: 'create-quote',
+            resumeData: {
+              action: 'reapply',
+              deviceContext: getDeviceContext(),
+              confirmedQuote: confirmedQuote,
+              selectedCustomer: selectedCustomer,
+              existingEstimate: currentEstimateResult || null,
+            },
+          }),
+        });
+
+        var data = await res.json();
+        if (!res.ok || data.status === 'error') {
+          resultDiv.innerHTML = '<div class="error" style="margin-top:1rem">Reapply failed: ' + (data.message || res.statusText) + '</div>';
+          reapplyBtn.disabled = false;
+          return;
+        }
+
+        resultDiv.innerHTML = '<div class="success" style="margin-top:1rem">Rules reapplied! Refreshing...</div>';
+        setTimeout(function() { location.reload(); }, 1000);
+
+      } catch (err) {
+        resultDiv.innerHTML = '<div class="error" style="margin-top:1rem">Failed: ' + err.message + '</div>';
+        reapplyBtn.disabled = false;
       }
     }
 

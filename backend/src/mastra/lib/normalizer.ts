@@ -158,6 +158,56 @@ export function classifyCategory(productType: string, features?: string[]): stri
 }
 
 // ============================================================================
+// Device Context (global device fields — editable by user on review screen)
+// ============================================================================
+
+export interface DeviceContext {
+  technologies: string[];
+  productType: string;
+  hasWirelessModule: boolean;
+  category: string;
+  unrecognizedTerms: string[];
+  countries: string[];
+}
+
+/**
+ * Auto-derive a DeviceContext from an extraction.
+ * Same normalization logic as buildDeviceProfile but returns only the global
+ * (non-per-line) fields. Used by create-quote on first run to seed the
+ * initial deviceContext before any human enrichment.
+ */
+export function extractDeviceContext(extraction: any): DeviceContext {
+  const rawTechs: string[] = Array.isArray(extraction?.product?.features)
+    ? extraction.product.features
+    : [];
+
+  const { canonical: technologies, unrecognized: unrecognizedTerms } =
+    normalizeTechnologies(rawTechs);
+
+  const productType = extraction?.product?.product_type || '';
+  const category = classifyCategory(productType, rawTechs);
+  const hasWirelessModule = technologies.length > 0;
+
+  // Derive unique country codes from extraction line items
+  const countrySet = new Set<string>();
+  const lineItems: any[] = Array.isArray(extraction?.line_items) ? extraction.line_items : [];
+  for (const li of lineItems) {
+    const code = ((li.country_code || '') as string).toUpperCase();
+    if (code.length === 2) countrySet.add(code);
+  }
+  const countries: string[] = [...countrySet];
+
+  return {
+    technologies,
+    productType,
+    hasWirelessModule,
+    category,
+    unrecognizedTerms,
+    countries,
+  };
+}
+
+// ============================================================================
 // Device Profile builder
 // ============================================================================
 
@@ -177,33 +227,16 @@ export function buildDeviceProfile(
   extraction: any,
   lineItem: { model: string; country_code: string; service_type: string },
 ): DeviceProfile {
-  // Extract raw technologies from all actual schema locations
-  const rawTechs: string[] = [];
-  // products_summary.wireless_technologies — main tech list from LLM (e.g. ["WiFi", "Bluetooth", "LTE"])
-  if (Array.isArray(extraction.products_summary?.wireless_technologies)) {
-    rawTechs.push(...extraction.products_summary.wireless_technologies);
-  }
-  // technical_specs.technology — explicit tech array (e.g. ["802.11ac", "LTE"])
-  if (Array.isArray(extraction.technical_specs?.technology)) {
-    rawTechs.push(...extraction.technical_specs.technology);
-  }
-  // technical_specs.wireless_standards — standards list (e.g. ["802.11ax", "Bluetooth 5.3"])
-  if (Array.isArray(extraction.technical_specs?.wireless_standards)) {
-    rawTechs.push(...extraction.technical_specs.wireless_standards);
-  }
-  // product.features — general features that may include tech terms (e.g. ["WiFi", "GNSS"])
-  if (Array.isArray(extraction.product?.features)) {
-    rawTechs.push(...extraction.product.features);
-  }
+  // All tech terms are now consolidated in product.features
+  const rawTechs: string[] = Array.isArray(extraction.product?.features)
+    ? extraction.product.features
+    : [];
 
   const { canonical: technologies, unrecognized: unrecognized_terms } =
     normalizeTechnologies(rawTechs);
 
-  // Product type from correct schema path
-  const productType = extraction.product?.product_type || extraction.products_summary?.product_type || '';
-  const features = extraction.product?.features || [];
-
-  const category = classifyCategory(productType, features);
+  const productType = extraction.product?.product_type || '';
+  const category = classifyCategory(productType, rawTechs);
   const hasWireless = technologies.length > 0;
 
   return {
