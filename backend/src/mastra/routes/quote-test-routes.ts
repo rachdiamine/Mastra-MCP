@@ -2,6 +2,7 @@ import { registerApiRoute } from '@mastra/core/server';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getEstimate } from '../lib/zoho.js';
 
 /**
  * POST /quote-test — start a quote-test workflow with extraction data
@@ -65,5 +66,17 @@ export const quoteTestResumeRoute = registerApiRoute('/quote-test/:runId/resume'
       resumeData: { action, confirmedQuote },
     });
     return c.json({ runId, status: result.status, result });
+  },
+});
+
+/**
+ * GET /zoho/estimate/:estimateId — read an estimate from Zoho Books (debug)
+ */
+export const zohoEstimateRoute = registerApiRoute('/zoho/estimate/:estimateId', {
+  method: 'GET',
+  handler: async (c) => {
+    const estimateId = c.req.param('estimateId');
+    const estimate = await getEstimate(estimateId);
+    return c.json(estimate);
   },
 });

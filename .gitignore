@@ -29,7 +29,6 @@ Thumbs.db
 # Data and docs
 backend/data/
 backend/docs/
-docs/
 
 # Misc
 nul

@@ -10,16 +10,14 @@ import { evaluateQuote, type Advisory } from './rule-engine.js';
 // ============================================================================
 
 export interface PricelistEntry {
-  itemId: number;
+  itemId: string; // Zoho Books Item ID
   countryCode: string;
-  country: string;
   displayName: string;
   price: number;
   leadtimeWeeks: string;
   sampleNeeded: string;
   validityYears: string;
   requirements: string;
-  sampleReturn: string;
 }
 
 export interface QuoteLineMatch {
@@ -38,48 +36,48 @@ export interface QuoteLineMatch {
 }
 
 // ============================================================================
-// PRICELIST LOADING
+// ITEM LIST LOADING
 // ============================================================================
 
 let cachedEntries: PricelistEntry[] | null = null;
 
-/** Clear the in-memory pricelist cache so next call re-reads the CSV. */
+/** Clear the in-memory item list cache so next call re-reads the CSV. */
 export function clearPricelistCache(): void {
   cachedEntries = null;
-  console.log('[pricelist] Pricelist cache cleared');
+  console.log('[pricelist] Item list cache cleared');
 }
 
 export function loadPricelist(): PricelistEntry[] {
   if (cachedEntries) return cachedEntries;
 
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
-  // Source location: src/mastra/lib/ → ../../../data/pricelists/pricelist.csv
-  let csvPath = path.resolve(__dirname, '../../../data/pricelists/pricelist.csv');
+  let csvPath = path.resolve(__dirname, '../../../data/itemlist/all-Items.csv');
   if (!fs.existsSync(csvPath)) {
-    // Bundled location: .mastra/output/ → ../../data/pricelists/pricelist.csv
-    csvPath = path.resolve(__dirname, '../../data/pricelists/pricelist.csv');
+    csvPath = path.resolve(__dirname, '../../data/itemlist/all-Items.csv');
   }
   const csvText = fs.readFileSync(csvPath, 'utf-8');
-  const parsed = Papa.parse<string[]>(csvText, { header: false, skipEmptyLines: true });
+  const parsed = Papa.parse<Record<string, string>>(csvText, { header: true, skipEmptyLines: true });
 
-  // Skip header row (index 0), filter out junk rows (empty country code)
   cachedEntries = parsed.data
-    .slice(1)
-    .filter((row) => row[3] && row[3].trim().length === 2)
+    .filter((row) =>
+      row['Item ID'] &&
+      row['CF.country_code'] &&
+      row['CF.country_code'].trim().length === 2 &&
+      row['Status'] === 'Active' &&
+      row['Sellable'] === 'TRUE',
+    )
     .map((row) => ({
-      itemId: parseInt(row[2], 10),
-      countryCode: row[3].trim().toUpperCase(),
-      country: row[4] || '',
-      displayName: row[5] || '',
-      price: parseFloat(row[6]) || 0,
-      leadtimeWeeks: row[7] || '',
-      sampleNeeded: row[8] || '',
-      validityYears: row[9] || '',
-      requirements: row[10] || '',
-      sampleReturn: row[11] || '',
+      itemId: row['Item ID'].trim(),
+      countryCode: row['CF.country_code'].trim().toUpperCase(),
+      displayName: row['Description'] || row['Item Name'] || '',
+      price: parseFloat(row['Rate']) || 0,
+      leadtimeWeeks: row['CF.Leadtime_weeks'] || '',
+      sampleNeeded: row['CF.sample'] === '1' ? 'Yes' : 'No',
+      validityYears: row['CF.validity'] || '',
+      requirements: row['CF.Requirements'] || '',
     }));
 
-  console.log(`[pricelist] Loaded ${cachedEntries.length} entries`);
+  console.log(`[pricelist] Loaded ${cachedEntries.length} items from all-Items.csv`);
   return cachedEntries;
 }
 
@@ -94,16 +92,13 @@ function pickBestMatch(
 ): PricelistEntry | null {
   if (entries.length === 0) return null;
 
-  // If rule engine provided an item category, filter by it first
   if (itemCategory) {
     const categoryMatch = entries.find((e) =>
       e.displayName.toLowerCase().includes(itemCategory.toLowerCase()),
     );
     if (categoryMatch) {
-      // Further narrow by scheme if possible
       const schemeKeywords = getSchemeKeywords(serviceType);
       for (const term of schemeKeywords) {
-        // Check if there's an entry matching both category AND scheme
         const exact = entries.find(
           (e) =>
             e.displayName.toLowerCase().includes(itemCategory.toLowerCase()) &&
@@ -115,7 +110,6 @@ function pickBestMatch(
     }
   }
 
-  // Fallback: scheme-only matching (original logic)
   const schemeKeywords = getSchemeKeywords(serviceType);
   for (const term of schemeKeywords) {
     const match = entries.find((e) =>
@@ -147,7 +141,6 @@ export async function matchLineItems(
   pricelist: PricelistEntry[],
   extraction?: any,
 ): Promise<QuoteLineMatch[]> {
-  // Index by country code
   const byCode = new Map<string, PricelistEntry[]>();
   for (const entry of pricelist) {
     const key = entry.countryCode;
@@ -168,7 +161,6 @@ export async function matchLineItems(
     let itemCategory: string | null = null;
     let unrecognizedTerms: string[] = [];
 
-    // Run rule engine if extraction data is available
     if (extraction) {
       const profile = buildDeviceProfile(extraction, item);
       const ruleResult = await evaluateQuote(profile);
