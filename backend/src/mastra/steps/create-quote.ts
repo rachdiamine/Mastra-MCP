@@ -4,6 +4,7 @@ import { loadPricelist, matchLineItems, getAvailableCountries } from '../lib/pri
 import { extractDeviceContext, type DeviceContext } from '../lib/normalizer.js';
 import { createEstimate, updateEstimate, type EstimateLineItem } from '../lib/zoho.js';
 import { upsertStatusComment, formatStatusLine } from '../lib/zoho-desk.js';
+import { getAppBaseUrl } from '../lib/data-path.js';
 
 /** Compute a human-readable diff between two DeviceContext objects */
 function diffDeviceContext(prev: DeviceContext | undefined, next: DeviceContext): string {
@@ -223,7 +224,7 @@ export const createQuoteStep = createStep({
     // --- Status comment helpers ---
     const ticketId = reducedTicket?.id;
     const runId = state.runId;
-    const appBase = process.env.MASTRA_APP_URL || `http://localhost:${process.env.MASTRA_PORT || 4111}`;
+    const appBase = getAppBaseUrl();
     let deskCommentId = state.deskCommentId;
     let aiStatusLog = state.aiStatusLog || [];
 

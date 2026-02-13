@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getEstimate } from '../lib/zoho.js';
+import { getAppBaseUrl } from '../lib/data-path.js';
 
 /**
  * POST /quote-test — start a quote-test workflow with extraction data
@@ -42,8 +43,9 @@ export const quoteTestRoute = registerApiRoute('/quote-test', {
     };
 
     if (result.status === 'suspended') {
+      const appBase = getAppBaseUrl();
       response.reviewUrl = `/quote-review/${run.runId}`;
-      response.message = `Open http://localhost:4111/quote-review/${run.runId} in your browser`;
+      response.message = `Open ${appBase}/quote-review/${run.runId} in your browser`;
     }
 
     return c.json(response);

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { readFileSync } from 'fs';
 import { classifyInquiry } from '../agents/emailExtractor.js';
 import { upsertStatusComment, formatStatusLine, updateTicketFields } from '../lib/zoho-desk.js';
-import { resolveDataPath } from '../lib/data-path.js';
+import { resolveDataPath, getAppBaseUrl } from '../lib/data-path.js';
 
 // Load classification → Zoho Desk picklist mapping from external config
 function loadClassificationMap(): Record<string, string> {
@@ -85,7 +85,7 @@ export const classifyTicketStep = createStep({
       const line = formatStatusLine(`Classified: ${label} (${Math.round(classification.confidence * 100)}%)${countries}`);
       aiStatusLog = [line, ...aiStatusLog];
 
-      const appBase = process.env.MASTRA_APP_URL || `http://localhost:${process.env.MASTRA_PORT || 4111}`;
+      const appBase = getAppBaseUrl();
       try {
         deskCommentId = await upsertStatusComment({
           ticketId,

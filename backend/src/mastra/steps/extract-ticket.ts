@@ -2,6 +2,7 @@ import { createStep } from '@mastra/core/workflows';
 import { z } from 'zod';
 import { extractInquiry } from '../agents/emailExtractor.js';
 import { upsertStatusComment, formatStatusLine } from '../lib/zoho-desk.js';
+import { getAppBaseUrl } from '../lib/data-path.js';
 
 export const extractTicketStep = createStep({
   id: 'extract-ticket',
@@ -42,7 +43,7 @@ export const extractTicketStep = createStep({
     }
 
     const ticketId = reducedTicket?.id;
-    const appBase = process.env.MASTRA_APP_URL || `http://localhost:${process.env.MASTRA_PORT || 4111}`;
+    const appBase = getAppBaseUrl();
     const feedbackLinks: Array<{ label: string; url: string }> = ticketId
       ? [{ label: 'Feedback', url: `${appBase}/feedback/${ticketId}/extract-ticket` }]
       : [];

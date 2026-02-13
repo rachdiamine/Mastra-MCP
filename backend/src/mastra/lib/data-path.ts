@@ -24,3 +24,22 @@ export function resolveDataPath(relativePath: string): string {
   // Fallback (will fail with ENOENT if neither exists, giving a clear error)
   return srcPath;
 }
+
+/**
+ * Resolves the application base URL for generating links (Desk comments, API responses).
+ * Tries multiple env var names to handle different deployment platforms.
+ * Strips trailing slashes for consistent URL construction.
+ */
+let _loggedAppUrl = false;
+export function getAppBaseUrl(): string {
+  const url = process.env.MASTRA_APP_URL
+    || process.env.APP_URL
+    || process.env.APP_BASE_URL
+    || `http://localhost:${process.env.MASTRA_PORT || process.env.PORT || 4111}`;
+  const resolved = url.replace(/\/+$/, '');
+  if (!_loggedAppUrl) {
+    _loggedAppUrl = true;
+    console.log('[app-url] Resolved base URL: %s (MASTRA_APP_URL=%s)', resolved, process.env.MASTRA_APP_URL || '<unset>');
+  }
+  return resolved;
+}
