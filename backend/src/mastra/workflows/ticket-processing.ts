@@ -9,6 +9,7 @@ export const ticketProcessingWorkflow = createWorkflow({
   id: 'ticket-processing',
   inputSchema: z.object({
     rawPayload: z.any(),
+    runId: z.string().optional(),
   }),
   outputSchema: z.object({
     quote: z.any(),
@@ -25,6 +26,9 @@ export const ticketProcessingWorkflow = createWorkflow({
       unrecognizedTerms: z.array(z.string()),
       countries: z.array(z.string()),
     }).optional(),
+    runId: z.string().optional(),
+    deskCommentId: z.string().optional(),
+    aiStatusLog: z.array(z.string()).optional(),
     events: z.array(z.object({
       type: z.string(),
       timestamp: z.string(),

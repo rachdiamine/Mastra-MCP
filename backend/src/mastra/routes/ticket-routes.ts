@@ -10,7 +10,7 @@ export const processTicketRoute = registerApiRoute('/tickets/process', {
     console.log(`[ticket-process] Started workflow run: ${run.runId}`);
 
     // Fire-and-forget: start the workflow in the background
-    run.start({ inputData: { rawPayload: body } }).then((result) => {
+    run.start({ inputData: { rawPayload: body, runId: run.runId } }).then((result) => {
       console.log(`[ticket-process] Run ${run.runId} finished with status: ${result.status}`);
       if (result.status === 'suspended') {
         console.log(`[ticket-process] Suspended steps:`, JSON.stringify(result.suspended));

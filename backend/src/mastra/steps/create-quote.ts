@@ -3,6 +3,40 @@ import { z } from 'zod';
 import { loadPricelist, matchLineItems, getAvailableCountries } from '../lib/pricelist.js';
 import { extractDeviceContext, type DeviceContext } from '../lib/normalizer.js';
 import { createEstimate, updateEstimate, type EstimateLineItem } from '../lib/zoho.js';
+import { upsertStatusComment, formatStatusLine } from '../lib/zoho-desk.js';
+
+/** Compute a human-readable diff between two DeviceContext objects */
+function diffDeviceContext(prev: DeviceContext | undefined, next: DeviceContext): string {
+  if (!prev) return '';
+  const diffs: string[] = [];
+
+  // Array fields
+  for (const key of ['technologies', 'countries'] as const) {
+    const prevSet = new Set(prev[key] || []);
+    const nextSet = new Set(next[key] || []);
+    const added = [...nextSet].filter(v => !prevSet.has(v));
+    const removed = [...prevSet].filter(v => !nextSet.has(v));
+    if (added.length || removed.length) {
+      const parts: string[] = [];
+      if (added.length) parts.push(added.map(v => `+${v}`).join(','));
+      if (removed.length) parts.push(removed.map(v => `-${v}`).join(','));
+      diffs.push(`${key}: ${parts.join(',')}`);
+    }
+  }
+
+  // Scalar fields
+  if (prev.productType !== next.productType) {
+    diffs.push(`productType: ${prev.productType} → ${next.productType}`);
+  }
+  if (prev.hasWirelessModule !== next.hasWirelessModule) {
+    diffs.push(`wireless: ${next.hasWirelessModule ? 'yes' : 'no'}`);
+  }
+  if (prev.category !== next.category) {
+    diffs.push(`category: ${prev.category} → ${next.category}`);
+  }
+
+  return diffs.join(' | ');
+}
 
 export const createQuoteStep = createStep({
   id: 'create-quote',
@@ -24,6 +58,9 @@ export const createQuoteStep = createStep({
       unrecognizedTerms: z.array(z.string()),
       countries: z.array(z.string()),
     }).optional(),
+    runId: z.string().optional(),
+    deskCommentId: z.string().optional(),
+    aiStatusLog: z.array(z.string()).optional(),
   }),
   suspendSchema: z.object({
     reason: z.string(),
@@ -179,6 +216,37 @@ export const createQuoteStep = createStep({
       availableCountries: getAvailableCountries(),
     };
 
+    // --- Status comment helpers ---
+    const ticketId = reducedTicket?.id;
+    const runId = state.runId;
+    const appBase = process.env.MASTRA_APP_URL || `http://localhost:${process.env.MASTRA_PORT || 4111}`;
+    let deskCommentId = state.deskCommentId;
+    let aiStatusLog = state.aiStatusLog || [];
+
+    function buildLinks(): Array<{ label: string; url: string }> {
+      const links: Array<{ label: string; url: string }> = [];
+      if (runId) links.push({ label: 'Review quote', url: `${appBase}/quote-review/${runId}` });
+      if (ticketId) links.push({ label: 'Feedback', url: `${appBase}/feedback/${ticketId}/create-quote` });
+      return links;
+    }
+
+    async function appendStatus(msg: string) {
+      if (!ticketId) return;
+      const line = formatStatusLine(msg);
+      aiStatusLog = [line, ...aiStatusLog];
+      try {
+        deskCommentId = await upsertStatusComment({
+          ticketId,
+          statusLines: aiStatusLog,
+          links: buildLinks(),
+          commentId: deskCommentId,
+        });
+      } catch (err: any) {
+        console.error('[create-quote] Status comment failed:', err.message);
+      }
+      await setState({ ...state, deviceContext, deskCommentId, aiStatusLog });
+    }
+
     // --- 9. Handle save action ---
     if (resumeData?.action === 'save') {
       const confirmed = resumeData.confirmedQuote;
@@ -226,6 +294,7 @@ export const createQuoteStep = createStep({
         }
       } catch (err: any) {
         console.error('[create-quote] Zoho estimate %s failed:', existingId ? 'update' : 'creation', err.message);
+        await appendStatus(`Estimate save FAILED`);
         return await suspend({
           reason: `Estimate ${existingId ? 'update' : 'creation'} failed: ${err.message}. Fix and retry.`,
           ...suspendBase,
@@ -233,6 +302,16 @@ export const createQuoteStep = createStep({
           estimateResult: resumeData.existingEstimate || undefined,
         });
       }
+
+      const estLink = estimateResult.estimateUrl
+        ? `<a href="${estimateResult.estimateUrl}">${estimateResult.estimateNumber}</a>`
+        : estimateResult.estimateNumber;
+      const blockerCount = allAdvisories.filter(a => a.severity === 'blocker').length;
+      const advCount = allAdvisories.length;
+      const estAdvSummary = blockerCount > 0
+        ? ` — <span style="color:red">${blockerCount} blocker${blockerCount > 1 ? 's' : ''}</span>${advCount > blockerCount ? `, ${advCount - blockerCount} advisory` : ''}`
+        : advCount > 0 ? ` — ${advCount} advisory` : '';
+      await appendStatus(`Estimate ${estLink} ${existingId ? 'updated' : 'created'}${estAdvSummary}`);
 
       // Re-suspend with estimate result so user sees the outcome
       return await suspend({
@@ -245,6 +324,24 @@ export const createQuoteStep = createStep({
 
     // --- 10. First run or reapply → suspend for review ---
     console.log('[create-quote] Matched %d quote lines, suspending for review', quoteLines.length);
+
+    const blockerCount = allAdvisories.filter(a => a.severity === 'blocker').length;
+    const advCount = allAdvisories.length;
+    const advSummary = blockerCount > 0
+      ? `, <span style="color:red">${blockerCount} blocker${blockerCount > 1 ? 's' : ''}</span>${advCount > blockerCount ? `, ${advCount - blockerCount} advisory` : ''}`
+      : advCount > 0 ? `, ${advCount} advisory` : '';
+    const lineSummary = `${quoteLines.length} lines${advSummary}`;
+
+    if (resumeData?.action === 'reapply') {
+      const changeSummary = diffDeviceContext(state.deviceContext, deviceContext);
+      const changeDetail = changeSummary ? ` (${changeSummary})` : '';
+      await appendStatus(`Rules reapplied — ${lineSummary}${changeDetail}`);
+    } else {
+      const reviewLink = runId
+        ? `<a href="${appBase}/quote-review/${runId}">Quote ready</a>`
+        : 'Quote ready';
+      await appendStatus(`${reviewLink} — ${lineSummary}`);
+    }
 
     // On reapply: preserve customer + questions but NOT line edits (fresh quoteLines take priority from pricing rules).
     // On first run: no savedState.

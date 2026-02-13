@@ -89,3 +89,83 @@ export async function updateTicketFields(params: {
 
   console.log('[zoho-desk] Ticket %s updated', params.ticketId);
 }
+
+// ---------------------------------------------------------------------------
+// Update an existing comment
+// ---------------------------------------------------------------------------
+
+export async function updateTicketComment(params: {
+  ticketId: string;
+  commentId: string;
+  content: string;
+  contentType?: 'plainText' | 'html';
+}): Promise<void> {
+  const { orgId, apiBase } = getDeskConfig();
+  const token = await getAccessToken();
+
+  const body = {
+    content: params.content,
+    contentType: params.contentType ?? 'html',
+  };
+
+  console.log('[zoho-desk] Updating comment %s on ticket %s', params.commentId, params.ticketId);
+
+  const res = await fetch(`${apiBase}/api/v1/tickets/${params.ticketId}/comments/${params.commentId}`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Zoho-oauthtoken ${token}`,
+      'Content-Type': 'application/json',
+      orgId,
+    },
+    body: JSON.stringify(body),
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    console.error('[zoho-desk] Update comment failed:', JSON.stringify(data));
+    throw new Error(`Zoho Desk update comment failed (${res.status}): ${data.message || res.statusText}`);
+  }
+
+  console.log('[zoho-desk] Comment %s updated', params.commentId);
+}
+
+// ---------------------------------------------------------------------------
+// Timestamp helper for status lines
+// ---------------------------------------------------------------------------
+
+export function formatStatusLine(msg: string): string {
+  const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
+  return `[${now}] ${msg}`;
+}
+
+// ---------------------------------------------------------------------------
+// Upsert AI status comment — single evolving comment per ticket
+// Creates on first call, updates on subsequent calls. Newest entry at top.
+// ---------------------------------------------------------------------------
+
+export async function upsertStatusComment(params: {
+  ticketId: string;
+  statusLines: string[];  // newest first, pre-formatted with timestamps (may contain HTML)
+  links?: Array<{ label: string; url: string }>;
+  commentId?: string;     // existing comment ID from state (update if present)
+}): Promise<string> {
+  const { ticketId, statusLines, links, commentId } = params;
+
+  // Build HTML body
+  const linesDivs = statusLines.map(l => `<div>${l}</div>`).join('\n');
+  let html = `<div style="font-family:monospace;font-size:12px;line-height:1.8;">\n${linesDivs}`;
+  if (links?.length) {
+    const anchors = links.map(l => `<a href="${l.url}">${l.label}</a>`).join(' &middot; ');
+    html += `\n<hr style="margin:8px 0;border:none;border-top:1px solid #ddd;">\n<div>${anchors}</div>`;
+  }
+  html += '\n</div>';
+
+  if (commentId) {
+    await updateTicketComment({ ticketId, commentId, content: html, contentType: 'html' });
+    return commentId;
+  } else {
+    const result = await addTicketComment({ ticketId, content: html, isPublic: false, contentType: 'html' });
+    return result.commentId;
+  }
+}

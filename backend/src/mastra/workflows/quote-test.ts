@@ -69,6 +69,9 @@ export const quoteTestWorkflow = createWorkflow({
       unrecognizedTerms: z.array(z.string()),
       countries: z.array(z.string()),
     }).optional(),
+    runId: z.string().optional(),
+    deskCommentId: z.string().optional(),
+    aiStatusLog: z.array(z.string()).optional(),
     events: z.array(z.object({
       type: z.string(),
       timestamp: z.string(),

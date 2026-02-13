@@ -4,9 +4,7 @@ import { readFileSync, existsSync } from 'fs';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { classifyInquiry } from '../agents/emailExtractor.js';
-import { addTicketComment, updateTicketFields } from '../lib/zoho-desk.js';
-
-const APP_BASE = process.env.MASTRA_APP_URL || `http://localhost:${process.env.MASTRA_PORT || 4111}`;
+import { upsertStatusComment, formatStatusLine, updateTicketFields } from '../lib/zoho-desk.js';
 
 // Load classification → Zoho Desk picklist mapping from external config
 // Source: src/mastra/steps/ → ../../../data/ = backend/data/
@@ -30,6 +28,8 @@ export const classifyTicketStep = createStep({
   stateSchema: z.object({
     reducedTicket: z.any().optional(),
     classification: z.any().optional(),
+    deskCommentId: z.string().optional(),
+    aiStatusLog: z.array(z.string()).optional(),
   }),
   resumeSchema: z.object({
     confirmedClassification: z.any(),
@@ -80,37 +80,42 @@ export const classifyTicketStep = createStep({
       });
     }
 
-    // --- Post classification comment to Zoho Desk (fire-and-forget) ---
+    // --- Update Desk: status comment + ticket fields ---
     const ticketId = reducedTicket.id;
+    let deskCommentId = state.deskCommentId;
+    let aiStatusLog = state.aiStatusLog || [];
+
     if (ticketId) {
       const label = CLASSIFICATION_LABELS[classification.type] || classification.type;
-      const feedbackUrl = `${APP_BASE}/feedback/${encodeURIComponent(ticketId)}/classify-ticket`;
-      const comment = [
-        `<b>Auto-Classification:</b> ${label}`,
-        `<br>Confidence: ${Math.round(classification.confidence * 100)}%`,
-        classification.countries?.length ? `<br>Countries: ${classification.countries.join(', ')}` : '',
-        classification.language ? `<br>Language: ${classification.language}` : '',
-        `<br><br>If you disagree with this classification, <a href="${feedbackUrl}">submit feedback here</a>.`,
-      ].join('');
+      const countries = classification.countries?.length ? ` | ${classification.countries.join(',')}` : '';
+      const line = formatStatusLine(`Classified: ${label} (${Math.round(classification.confidence * 100)}%)${countries}`);
+      aiStatusLog = [line, ...aiStatusLog];
 
-      // Fire-and-forget: don't block the workflow if Desk API fails
-      Promise.all([
-        addTicketComment({ ticketId, content: comment, isPublic: false }).catch((err: any) => {
-          console.error('[classify-ticket] Failed to post Desk comment:', err.message);
-        }),
-        updateTicketFields({ ticketId, fields: {
-          classification: label,
-          priority: classification.priority ? classification.priority.charAt(0).toUpperCase() + classification.priority.slice(1) : undefined,
-          cf: {
-            ...(classification.countries?.length ? { cf_countrycode: classification.countries } : {}),
-          },
-        } }).catch((err: any) => {
-          console.error('[classify-ticket] Failed to update Desk ticket fields:', err.message);
-        }),
-      ]);
+      const appBase = process.env.MASTRA_APP_URL || `http://localhost:${process.env.MASTRA_PORT || 4111}`;
+      try {
+        deskCommentId = await upsertStatusComment({
+          ticketId,
+          statusLines: aiStatusLog,
+          links: [{ label: 'Feedback', url: `${appBase}/feedback/${ticketId}/classify-ticket` }],
+          commentId: deskCommentId,
+        });
+      } catch (err: any) {
+        console.error('[classify-ticket] Status comment failed:', err.message);
+      }
+
+      // Update ticket fields (fire-and-forget)
+      updateTicketFields({ ticketId, fields: {
+        classification: label,
+        priority: classification.priority ? classification.priority.charAt(0).toUpperCase() + classification.priority.slice(1) : undefined,
+        cf: {
+          ...(classification.countries?.length ? { cf_countrycode: classification.countries } : {}),
+        },
+      } }).catch((err: any) => {
+        console.error('[classify-ticket] Failed to update Desk ticket fields:', err.message);
+      });
     }
 
-    await setState({ ...state, classification });
+    await setState({ ...state, classification, deskCommentId, aiStatusLog });
     return { classification };
   },
 });
