@@ -148,13 +148,27 @@ export async function upsertStatusComment(params: {
   ticketId: string;
   statusLines: string[];  // newest first, pre-formatted with timestamps (may contain HTML)
   links?: Array<{ label: string; url: string }>;
+  questions?: string[];           // customer questions from extraction
+  questionsHandled?: string[];    // questions marked as handled on review page
   commentId?: string;     // existing comment ID from state (update if present)
 }): Promise<string> {
-  const { ticketId, statusLines, links, commentId } = params;
+  const { ticketId, statusLines, links, questions, questionsHandled, commentId } = params;
 
   // Build HTML body
   const linesDivs = statusLines.map(l => `<div>${l}</div>`).join('\n');
   let html = `<div style="font-family:monospace;font-size:12px;line-height:1.8;">\n${linesDivs}`;
+
+  // Questions checklist (between status lines and footer links)
+  if (questions?.length) {
+    const handledSet = new Set(questionsHandled || []);
+    const qItems = questions.map(q => {
+      const icon = handledSet.has(q) ? '&#9745;' : '&#9744;';
+      const escaped = q.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return `<div>${icon} ${escaped}</div>`;
+    }).join('\n');
+    html += `\n<div style="margin-top:8px;border-top:1px solid #eee;padding-top:8px;">\n<div><b>Customer Questions:</b></div>\n${qItems}\n</div>`;
+  }
+
   if (links?.length) {
     const anchors = links.map(l => `<a href="${l.url}">${l.label}</a>`).join(' &middot; ');
     html += `\n<hr style="margin:8px 0;border:none;border-top:1px solid #ddd;">\n<div>${anchors}</div>`;

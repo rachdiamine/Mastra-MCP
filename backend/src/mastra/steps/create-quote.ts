@@ -230,6 +230,9 @@ export const createQuoteStep = createStep({
       return links;
     }
 
+    const allQuestions: string[] = extraction.questions || [];
+    const handledQuestions: string[] = resumeData?.confirmedQuote?.questionsHandled || [];
+
     async function appendStatus(msg: string) {
       if (!ticketId) return;
       const line = formatStatusLine(msg);
@@ -239,6 +242,8 @@ export const createQuoteStep = createStep({
           ticketId,
           statusLines: aiStatusLog,
           links: buildLinks(),
+          questions: allQuestions,
+          questionsHandled: handledQuestions,
           commentId: deskCommentId,
         });
       } catch (err: any) {
