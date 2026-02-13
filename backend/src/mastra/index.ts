@@ -9,6 +9,7 @@ import { customerListRoute } from './routes/customer-routes.js';
 import { feedbackPageRoute, feedbackSubmitRoute } from './routes/feedback-page.js';
 import { ticketProcessingWorkflow } from './workflows/ticket-processing.js';
 import { quoteTestWorkflow } from './workflows/quote-test.js';
+import { detectOriginFromRequest } from './lib/data-path.js';
 
 
 export const mastra = new Mastra({
@@ -31,6 +32,15 @@ export const mastra = new Mastra({
     },
   }),
   server: {
+    middleware: [
+      {
+        handler: async (c, next) => {
+          detectOriginFromRequest(c.req);
+          await next();
+        },
+        path: '/*',
+      },
+    ],
     cors: {
       origin: '*',
       allowMethods: ['*'],
