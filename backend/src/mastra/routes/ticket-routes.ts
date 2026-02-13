@@ -3,24 +3,29 @@ import { registerApiRoute } from '@mastra/core/server';
 export const processTicketRoute = registerApiRoute('/tickets/process', {
   method: 'POST',
   handler: async (c) => {
-    const body = await c.req.json();
-    const mastra = c.get('mastra');
-    const workflow = mastra.getWorkflow('ticketProcessingWorkflow');
-    const run = await workflow.createRun();
-    console.log(`[ticket-process] Started workflow run: ${run.runId}`);
+    try {
+      const body = await c.req.json();
+      const mastra = c.get('mastra');
+      const workflow = mastra.getWorkflow('ticketProcessingWorkflow');
+      const run = await workflow.createRun();
+      console.log(`[ticket-process] Started workflow run: ${run.runId}`);
 
-    // Fire-and-forget: start the workflow in the background
-    run.start({ inputData: { rawPayload: body, runId: run.runId } }).then((result) => {
-      console.log(`[ticket-process] Run ${run.runId} finished with status: ${result.status}`);
-      if (result.status === 'suspended') {
-        console.log(`[ticket-process] Suspended steps:`, JSON.stringify(result.suspended));
-      }
-    }).catch((err) => {
-      console.error(`[ticket-process] Run ${run.runId} failed:`, err.message);
-    });
+      // Fire-and-forget: start the workflow in the background
+      run.start({ inputData: { rawPayload: body, runId: run.runId } }).then((result) => {
+        console.log(`[ticket-process] Run ${run.runId} finished with status: ${result.status}`);
+        if (result.status === 'suspended') {
+          console.log(`[ticket-process] Suspended steps:`, JSON.stringify(result.suspended));
+        }
+      }).catch((err) => {
+        console.error(`[ticket-process] Run ${run.runId} failed:`, err.message);
+      });
 
-    // Return immediately with the runId
-    return c.json({ runId: run.runId, status: 'running' });
+      // Return immediately with the runId
+      return c.json({ runId: run.runId, status: 'running' });
+    } catch (err: any) {
+      console.error('[ticket-process] Handler error:', err.message, err.stack);
+      return c.json({ error: err.message }, 500);
+    }
   },
 });
 
