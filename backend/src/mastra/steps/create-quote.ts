@@ -205,12 +205,16 @@ export const createQuoteStep = createStep({
       ? `https://ace.regulx.com/agent/realtimeinternational/ace/tickets/details/${reducedTicket.id}`
       : reducedTicket?.webUrl;
 
+    // --- Questions: merge AI-extracted + user-added ---
+    const allQuestions: string[] = resumeData?.confirmedQuote?.allQuestions || extraction.questions || [];
+    const handledQuestions: string[] = resumeData?.confirmedQuote?.questionsHandled || [];
+
     const suspendBase = {
       customerInfo,
       quoteLines,
       advisories: allAdvisories,
       unrecognizedTerms: allUnrecognizedTerms,
-      questions: extraction.questions || [],
+      questions: allQuestions,
       ticketUrl,
       deviceContext,
       availableCountries: getAvailableCountries(),
@@ -229,9 +233,6 @@ export const createQuoteStep = createStep({
       if (ticketId) links.push({ label: 'Feedback', url: `${appBase}/feedback/${ticketId}/create-quote` });
       return links;
     }
-
-    const allQuestions: string[] = extraction.questions || [];
-    const handledQuestions: string[] = resumeData?.confirmedQuote?.questionsHandled || [];
 
     async function appendStatus(msg: string) {
       if (!ticketId) return;

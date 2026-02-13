@@ -76,6 +76,12 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
     /* Questions */
     .question-item { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.4rem 0; font-size: 0.9rem; }
     .question-item input[type="checkbox"] { margin-top: 0.2rem; flex-shrink: 0; }
+    .question-item .remove-q { cursor: pointer; color: #9ca3af; font-size: 0.8rem; margin-left: auto; }
+    .question-item .remove-q:hover { color: #ef4444; }
+    .add-question-row { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+    .add-question-row input { flex: 1; padding: 0.3rem 0.5rem; border: 1px solid #d1d5db; border-radius: 4px; font-size: 0.85rem; }
+    .add-question-row button { padding: 0.3rem 0.8rem; background: #6b7280; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem; }
+    .add-question-row button:hover { background: #4b5563; }
 
     /* Buttons */
     .btn-row { display: flex; justify-content: flex-end; gap: 0.75rem; padding-top: 0.5rem; }
@@ -368,15 +374,16 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
         tableHtml += '</div></div>';
 
         // --- Questions Checklist ---
-        var questHtml = '';
-        if (questions.length > 0) {
-          questHtml = '<div class="card"><h2>Customer Questions</h2>';
-          questions.forEach(function(q, i) {
-            var qChecked = savedState && savedState.questionsHandled && savedState.questionsHandled.indexOf(q) !== -1 ? ' checked' : '';
-            questHtml += '<div class="question-item"><input type="checkbox" id="q-' + i + '"' + qChecked + '><label for="q-' + i + '">' + esc(q) + '</label></div>';
-          });
-          questHtml += '</div>';
-        }
+        var questHtml = '<div class="card"><h2>Customer Questions</h2>';
+        questHtml += '<div id="questions-list">';
+        questions.forEach(function(q, i) {
+          var qChecked = savedState && savedState.questionsHandled && savedState.questionsHandled.indexOf(q) !== -1 ? ' checked' : '';
+          questHtml += '<div class="question-item"><input type="checkbox" id="q-' + i + '"' + qChecked + '><label for="q-' + i + '">' + esc(q) + '</label></div>';
+        });
+        questHtml += '</div>';
+        questHtml += '<div class="add-question-row"><input type="text" id="new-question-input" placeholder="Add a question..." onkeydown="if(event.key===\\'Enter\\')addQuestion()"><button onclick="addQuestion()">Add</button></div>';
+        questHtml += '</div>';
+        nextQuestionIdx = questions.length;
 
         // --- Save Button ---
         var btnHtml = '<div class="card"><div class="btn-row">';
@@ -390,6 +397,23 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
       } catch (err) {
         app.innerHTML = '<div class="container"><div class="card"><div class="error">Failed to load: ' + err.message + '</div></div></div>';
       }
+    }
+
+    var nextQuestionIdx = 0;
+
+    function addQuestion() {
+      var input = document.getElementById('new-question-input');
+      var text = (input.value || '').trim();
+      if (!text) return;
+      var list = document.getElementById('questions-list');
+      var idx = nextQuestionIdx++;
+      var div = document.createElement('div');
+      div.className = 'question-item';
+      div.innerHTML = '<input type="checkbox" id="q-' + idx + '" checked>' +
+        '<label for="q-' + idx + '">' + esc(text) + '</label>' +
+        '<span class="remove-q" onclick="this.parentElement.remove()">&times;</span>';
+      list.appendChild(div);
+      input.value = '';
     }
 
     function esc(s) {
@@ -514,18 +538,22 @@ export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
       });
 
       var questionsHandled = [];
-      var qIdx = 0;
-      while (document.getElementById('q-' + qIdx)) {
-        if (document.getElementById('q-' + qIdx).checked) {
-          questionsHandled.push(document.getElementById('q-' + qIdx).nextElementSibling.textContent);
+      var allQuestions = [];
+      var qItems = document.getElementById('questions-list').querySelectorAll('.question-item');
+      qItems.forEach(function(item) {
+        var cb = item.querySelector('input[type="checkbox"]');
+        var label = item.querySelector('label');
+        if (label) {
+          allQuestions.push(label.textContent);
+          if (cb && cb.checked) questionsHandled.push(label.textContent);
         }
-        qIdx++;
-      }
+      });
 
       return {
         lines: lines,
         grandTotal: parseFloat(document.getElementById('grand-total').textContent) || 0,
         questionsHandled: questionsHandled,
+        allQuestions: allQuestions,
         reviewedAt: new Date().toISOString(),
       };
     }

@@ -4,6 +4,7 @@
  */
 
 import { Agent } from '@mastra/core/agent';
+import { anthropic } from '@ai-sdk/anthropic';
 import { z } from 'zod';
 
 // ============================================================================
@@ -335,7 +336,7 @@ Email: "We got an enquiry about a 4G T-Box product. The technical is 4G only. Ta
 export const quoteMinerAgent = new Agent({
   id: 'quote-miner',
   name: 'Quote Miner Agent',
-  model: 'openrouter/deepseek/deepseek-r1-distill-qwen-32b',
+  model: 'openrouter/deepseek/deepseek-r1-0528',//anthropic('claude-sonnet-4-20250514'),//'openrouter/deepseek/deepseek-r1-distill-qwen-32b',
 //'openrouter/deepseek/deepseek-r1-0528',
 // anthropic('claude-sonnet-4-20250514'),
   instructions: AGENT_INSTRUCTIONS,
