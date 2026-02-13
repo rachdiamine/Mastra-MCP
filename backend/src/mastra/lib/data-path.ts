@@ -3,6 +3,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+// build: 2026-02-14
 
 /**
  * Resolves a data file/directory path, trying three locations:
