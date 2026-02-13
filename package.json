@@ -3,9 +3,6 @@
   "private": true,
   "workspaces": ["backend", "frontend"],
   "overrides": {
-    "@ag-ui/client": "0.0.44",
-    "@ag-ui/core": "0.0.44",
-    "@ag-ui/encoder": "0.0.44",
-    "@ag-ui/proto": "0.0.44"
+    "@mastra/core": "1.4.0"
   }
 }

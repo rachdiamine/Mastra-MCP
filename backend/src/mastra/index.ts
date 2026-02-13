@@ -12,6 +12,7 @@ import { quoteTestWorkflow } from './workflows/quote-test.js';
 
 
 export const mastra = new Mastra({
+  bundler: { externals: true },
   agents: {},
   workflows: { ticketProcessingWorkflow, quoteTestWorkflow },
   storage: new LibSQLStore({
