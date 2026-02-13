@@ -1,9 +1,8 @@
 import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import Papa from 'papaparse';
 import { buildDeviceProfile, type DeviceContext } from './normalizer.js';
 import { evaluateQuote, type Advisory } from './rule-engine.js';
+import { resolveDataPath } from './data-path.js';
 
 // ============================================================================
 // TYPES
@@ -50,11 +49,7 @@ export function clearPricelistCache(): void {
 export function loadPricelist(): PricelistEntry[] {
   if (cachedEntries) return cachedEntries;
 
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
-  let csvPath = path.resolve(__dirname, '../../../data/itemlist/all-Items.csv');
-  if (!fs.existsSync(csvPath)) {
-    csvPath = path.resolve(__dirname, '../../data/itemlist/all-Items.csv');
-  }
+  const csvPath = resolveDataPath('itemlist/all-Items.csv');
   const csvText = fs.readFileSync(csvPath, 'utf-8');
   const parsed = Papa.parse<Record<string, string>>(csvText, { header: true, skipEmptyLines: true });
 

@@ -1,0 +1,229 @@
+{
+  "technologies": {
+    "wifi": [
+      "wifi",
+      "wi-fi",
+      "wlan",
+      "802.11",
+      "802.11abgn",
+      "802.11ac",
+      "802.11ax",
+      "802.11a",
+      "802.11b",
+      "802.11g",
+      "802.11n",
+      "wifi5",
+      "wifi6",
+      "wifi6e",
+      "wifi7",
+      "wifi 5",
+      "wifi 6",
+      "wifi 6e",
+      "wifi 7"
+    ],
+    "lte": [
+      "lte",
+      "4g",
+      "lte-a",
+      "lte_advanced",
+      "4g_lte",
+      "lte advanced"
+    ],
+    "5g_nr": [
+      "5g",
+      "5g_nr",
+      "nr",
+      "5g_nsa",
+      "5g_sa",
+      "5g nr"
+    ],
+    "cellular": [
+      "cellular",
+      "wwan",
+      "gsm",
+      "umts",
+      "3g",
+      "2g",
+      "gprs",
+      "edge"
+    ],
+    "bluetooth": [
+      "bluetooth",
+      "bt",
+      "ble",
+      "bt5",
+      "bluetooth_le",
+      "bluetooth le"
+    ],
+    "zigbee": [
+      "zigbee",
+      "802.15.4"
+    ],
+    "nfc": [
+      "nfc",
+      "near_field",
+      "near field"
+    ],
+    "nb_iot": [
+      "nb-iot",
+      "nb_iot",
+      "narrowband",
+      "narrowband iot"
+    ],
+    "lorawan": [
+      "lorawan",
+      "lora"
+    ],
+    "gnss": [
+      "gnss",
+      "gps",
+      "glonass",
+      "galileo",
+      "beidou"
+    ],
+    "uwb": [
+      "uwb",
+      "ultra-wideband",
+      "ultra wideband"
+    ],
+    "dect": [
+      "dect"
+    ],
+    "sigfox": [
+      "sigfox"
+    ]
+  },
+  "categories": {
+    "home_appliance": [
+      "refrigerator",
+      "washing machine",
+      "dryer",
+      "dishwasher",
+      "air conditioner",
+      "microwave",
+      "oven",
+      "vacuum",
+      "air purifier",
+      "heater",
+      "fan",
+      "blender",
+      "coffee maker"
+    ],
+    "smartphone": [
+      "phone",
+      "mobile phone",
+      "cellphone",
+      "handset",
+      "smartphone",
+      "mobile"
+    ],
+    "laptop": [
+      "notebook",
+      "laptop",
+      "laptop computer",
+      "ultrabook",
+      "chromebook"
+    ],
+    "tablet": [
+      "tablet",
+      "ipad",
+      "tablet computer",
+      "tab"
+    ],
+    "desktop": [
+      "desktop",
+      "desktop computer",
+      "pc",
+      "workstation",
+      "mini pc"
+    ],
+    "router": [
+      "router",
+      "cpe",
+      "modem",
+      "gateway",
+      "access point",
+      "ap",
+      "wifi router",
+      "wireless router"
+    ],
+    "set_top_box": [
+      "stb",
+      "set top box",
+      "set-top box",
+      "decoder",
+      "iptv",
+      "media box",
+      "streaming box"
+    ],
+    "automotive": [
+      "t-box",
+      "tbox",
+      "tcu",
+      "v2x",
+      "obu",
+      "autoradio",
+      "car kit",
+      "vehicle",
+      "v2i"
+    ],
+    "iot_sensor": [
+      "sensor",
+      "tracker",
+      "beacon",
+      "tag",
+      "meter",
+      "smart meter"
+    ],
+    "network_equipment": [
+      "switch",
+      "server",
+      "core network",
+      "metro",
+      "base station",
+      "bts",
+      "enodeb",
+      "gnodeb"
+    ],
+    "camera": [
+      "camera",
+      "ip camera",
+      "webcam",
+      "security camera",
+      "surveillance camera",
+      "dashcam"
+    ],
+    "speaker": [
+      "speaker",
+      "smart speaker",
+      "soundbar",
+      "earbuds",
+      "headphones",
+      "headset"
+    ],
+    "tv": [
+      "tv",
+      "television",
+      "smart tv",
+      "monitor",
+      "display"
+    ],
+    "printer": [
+      "printer",
+      "mfp",
+      "scanner",
+      "copier"
+    ],
+    "drone": [
+      "drone",
+      "uav",
+      "quadcopter"
+    ],
+    "industrial": [
+      "plc",
+      "industrial controller",
+      "industrial gateway",
+      "scada"
+    ]
+  }
+}

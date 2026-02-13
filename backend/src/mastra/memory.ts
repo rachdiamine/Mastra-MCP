@@ -3,7 +3,11 @@ import { LibSQLStore } from '@mastra/libsql';
 import { z } from 'zod';
 
 export const memory = new Memory({
-  storage: new LibSQLStore({ id: 'memory-store', url: 'file:../memory.db' }),
+  storage: new LibSQLStore({
+    id: 'memory-store',
+    url: process.env.TURSO_DATABASE_URL || 'file:../memory.db',
+    authToken: process.env.TURSO_AUTH_TOKEN,
+  }),
   options: {
     lastMessages: 10,
     workingMemory: {

@@ -1,0 +1,56 @@
+{
+  "country": "Nigeria",
+  "defaultCategory": "Autoradio",
+  "rules": [
+    {
+      "name": "ng-laptop-desktop",
+      "priority": 10,
+      "conditions": {
+        "any": [
+          { "fact": "category", "operator": "equal", "value": "laptop" },
+          { "fact": "category", "operator": "equal", "value": "desktop" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "laptop" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "notebook" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "desktop" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "computer" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "pc" }
+        ]
+      },
+      "event": {
+        "type": "pricing",
+        "params": { "item_category": "laptop or desktop" }
+      }
+    },
+    {
+      "name": "ng-tablet",
+      "priority": 9,
+      "conditions": {
+        "any": [
+          { "fact": "category", "operator": "equal", "value": "tablet" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "tablet" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "ipad" }
+        ]
+      },
+      "event": {
+        "type": "pricing",
+        "params": { "item_category": "Tablet" }
+      }
+    },
+    {
+      "name": "ng-smartphone",
+      "priority": 8,
+      "conditions": {
+        "any": [
+          { "fact": "category", "operator": "equal", "value": "smartphone" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "phone" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "smartphone" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "handset" }
+        ]
+      },
+      "event": {
+        "type": "pricing",
+        "params": { "item_category": "Smartphone" }
+      }
+    }
+  ]
+}

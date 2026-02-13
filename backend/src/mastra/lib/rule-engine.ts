@@ -7,8 +7,8 @@
 import { Engine } from 'json-rules-engine';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { DeviceProfile } from './normalizer.js';
+import { resolveDataPath } from './data-path.js';
 
 // ============================================================================
 // Types
@@ -41,12 +41,7 @@ interface CountryRuleFile {
 const ruleCache = new Map<string, CountryRuleFile | null>();
 
 function getRulesDir(): string {
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
-  // Source location: src/mastra/lib/ → ../../../data/rules = backend/data/rules
-  const srcPath = path.resolve(__dirname, '../../../data/rules');
-  if (fs.existsSync(srcPath)) return srcPath;
-  // Bundled location: .mastra/output/ → ../../data/rules = backend/data/rules
-  return path.resolve(__dirname, '../../data/rules');
+  return resolveDataPath('rules');
 }
 
 function loadCountryRules(countryCode: string): CountryRuleFile | null {

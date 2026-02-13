@@ -14,7 +14,11 @@ import { quoteTestWorkflow } from './workflows/quote-test.js';
 export const mastra = new Mastra({
   agents: {},
   workflows: { ticketProcessingWorkflow, quoteTestWorkflow },
-  storage: new LibSQLStore({ id: 'mastra-storage', url: 'file:../mastra.db' }),
+  storage: new LibSQLStore({
+    id: 'mastra-storage',
+    url: process.env.TURSO_DATABASE_URL || 'file:../mastra.db',
+    authToken: process.env.TURSO_AUTH_TOKEN,
+  }),
   observability: new Observability({
     configs: {
       default: {

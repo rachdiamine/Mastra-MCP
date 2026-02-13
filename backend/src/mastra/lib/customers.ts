@@ -1,7 +1,6 @@
 import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import Papa from 'papaparse';
+import { resolveDataPath } from './data-path.js';
 
 export interface Customer {
   name: string;
@@ -21,11 +20,7 @@ export function clearCustomerCache(): void {
 export function loadCustomers(): Customer[] {
   if (cachedCustomers) return cachedCustomers;
 
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
-  let csvPath = path.resolve(__dirname, '../../../data/itemlist/Contacts - Contacts.csv');
-  if (!fs.existsSync(csvPath)) {
-    csvPath = path.resolve(__dirname, '../../data/itemlist/Contacts - Contacts.csv');
-  }
+  const csvPath = resolveDataPath('itemlist/Contacts - Contacts.csv');
   const csvText = fs.readFileSync(csvPath, 'utf-8');
   const parsed = Papa.parse<Record<string, string>>(csvText, { header: true, skipEmptyLines: true });
 

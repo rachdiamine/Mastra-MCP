@@ -1,10 +1,9 @@
 import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { registerApiRoute } from '@mastra/core/server';
 import { clearRuleCache } from '../lib/rule-engine.js';
 import { clearPricelistCache } from '../lib/pricelist.js';
 import { clearLexiconCache, getCanonicalTerms, addLexiconMapping } from '../lib/normalizer.js';
+import { resolveDataPath } from '../lib/data-path.js';
 
 /**
  * POST /admin/reload — clear rule + pricelist + lexicon caches.
@@ -67,17 +66,24 @@ export const lexiconMapRoute = registerApiRoute('/admin/lexicon-map', {
       });
     }
 
-    // Append to audit log
-    const __dirname = path.dirname(fileURLToPath(import.meta.url));
-    const auditPath = path.resolve(__dirname, '../../../data/aliases/lexicon-audit.json');
-    let existing: any[] = [];
+    // Append to audit log (best-effort — may fail on read-only filesystem)
     try {
-      existing = JSON.parse(fs.readFileSync(auditPath, 'utf-8'));
-    } catch {
-      // File doesn't exist yet — start fresh
+      const auditPath = resolveDataPath('aliases/lexicon-audit.json');
+      let existing: any[] = [];
+      try {
+        existing = JSON.parse(fs.readFileSync(auditPath, 'utf-8'));
+      } catch {
+        // File doesn't exist yet — start fresh
+      }
+      existing.push(...auditEntries);
+      fs.writeFileSync(auditPath, JSON.stringify(existing, null, 2), 'utf-8');
+    } catch (err: any) {
+      if (err.code === 'EROFS' || err.code === 'EACCES') {
+        console.warn('[admin] Cannot write audit log — read-only filesystem (cloud deployment)');
+      } else {
+        console.error('[admin] Audit log write failed:', err.message);
+      }
     }
-    existing.push(...auditEntries);
-    fs.writeFileSync(auditPath, JSON.stringify(existing, null, 2), 'utf-8');
 
     // Clear cache so next evaluation uses updated mappings
     clearLexiconCache();

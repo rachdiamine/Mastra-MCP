@@ -1,0 +1,24 @@
+{
+  "country": "Yemen",
+  "defaultCategory": null,
+  "rules": [
+    {
+      "name": "authority-shutdown",
+      "valid_from": "2026-02-10",
+      "priority": 100,
+      "conditions": {
+        "all": [
+          { "fact": "country_code", "operator": "equal", "value": "YE" }
+        ]
+      },
+      "event": {
+        "type": "validation",
+        "params": {
+          "rule_id": "authority-shutdown",
+          "severity": "blocker",
+          "message": "Yemen authority is temporarily shut down. Do not quote — no approvals are being processed."
+        }
+      }
+    }
+  ]
+}

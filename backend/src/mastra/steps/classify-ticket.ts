@@ -1,19 +1,13 @@
 import { createStep } from '@mastra/core/workflows';
 import { z } from 'zod';
-import { readFileSync, existsSync } from 'fs';
-import { resolve, dirname } from 'path';
-import { fileURLToPath } from 'url';
+import { readFileSync } from 'fs';
 import { classifyInquiry } from '../agents/emailExtractor.js';
 import { upsertStatusComment, formatStatusLine, updateTicketFields } from '../lib/zoho-desk.js';
+import { resolveDataPath } from '../lib/data-path.js';
 
 // Load classification → Zoho Desk picklist mapping from external config
-// Source: src/mastra/steps/ → ../../../data/ = backend/data/
-// Bundled: .mastra/output/ → ../../data/ = backend/data/
-const __dirname = dirname(fileURLToPath(import.meta.url));
 function loadClassificationMap(): Record<string, string> {
-  const srcPath = resolve(__dirname, '../../../data/classification-map.json');
-  if (existsSync(srcPath)) return JSON.parse(readFileSync(srcPath, 'utf-8'));
-  return JSON.parse(readFileSync(resolve(__dirname, '../../data/classification-map.json'), 'utf-8'));
+  return JSON.parse(readFileSync(resolveDataPath('classification-map.json'), 'utf-8'));
 }
 const CLASSIFICATION_LABELS = loadClassificationMap();
 

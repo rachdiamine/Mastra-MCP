@@ -1,0 +1,92 @@
+{
+  "country": "Guinea",
+  "defaultCategory": "SRD Medical GPS",
+  "rules": [
+    {
+      "name": "gn-core-network",
+      "priority": 10,
+      "conditions": {
+        "any": [
+          { "fact": "category", "operator": "equal", "value": "network_equipment" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "server" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "core network" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "base station" }
+        ]
+      },
+      "event": {
+        "type": "pricing",
+        "params": { "item_category": "Core Network" }
+      }
+    },
+    {
+      "name": "gn-smartphone-notebook",
+      "priority": 9,
+      "conditions": {
+        "any": [
+          { "fact": "category", "operator": "equal", "value": "smartphone" },
+          { "fact": "category", "operator": "equal", "value": "laptop" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "phone" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "notebook" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "laptop" }
+        ]
+      },
+      "event": {
+        "type": "pricing",
+        "params": { "item_category": "Smartphone Notebook" }
+      }
+    },
+    {
+      "name": "gn-router-switch",
+      "priority": 8,
+      "conditions": {
+        "any": [
+          { "fact": "category", "operator": "equal", "value": "router" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "router" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "switch" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "modem" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "gateway" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "cpe" }
+        ]
+      },
+      "event": {
+        "type": "pricing",
+        "params": { "item_category": "routers switch" }
+      }
+    },
+    {
+      "name": "gn-set-top-box",
+      "priority": 7,
+      "conditions": {
+        "any": [
+          { "fact": "category", "operator": "equal", "value": "set_top_box" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "set top box" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "stb" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "decoder" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "iptv" }
+        ]
+      },
+      "event": {
+        "type": "pricing",
+        "params": { "item_category": "Set Top Box" }
+      }
+    },
+    {
+      "name": "gn-fixed-terminals",
+      "priority": 6,
+      "conditions": {
+        "any": [
+          { "fact": "category", "operator": "equal", "value": "tv" },
+          { "fact": "category", "operator": "equal", "value": "desktop" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "tv" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "television" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "monitor" },
+          { "fact": "product_type_lower", "operator": "stringContains", "value": "desktop" }
+        ]
+      },
+      "event": {
+        "type": "pricing",
+        "params": { "item_category": "Fixed Terminals" }
+      }
+    }
+  ]
+}

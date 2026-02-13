@@ -1,0 +1,56 @@
+{
+  "country": "Tunisia",
+  "defaultCategory": "radio",
+  "rules": [
+    {
+      "name": "tn-encryption-pricing",
+      "priority": 10,
+      "conditions": {
+        "any": [
+          { "fact": "technologies", "operator": "arrayContains", "value": "wifi" },
+          { "fact": "technologies", "operator": "arrayContains", "value": "lte" },
+          { "fact": "technologies", "operator": "arrayContains", "value": "5g_nr" },
+          { "fact": "technologies", "operator": "arrayContains", "value": "cellular" }
+        ]
+      },
+      "event": {
+        "type": "pricing",
+        "params": { "item_category": "with encryption" }
+      }
+    },
+    {
+      "name": "tn-4g-bands",
+      "priority": 5,
+      "conditions": {
+        "all": [
+          { "fact": "technologies", "operator": "arrayContains", "value": "lte" }
+        ]
+      },
+      "event": {
+        "type": "validation",
+        "params": {
+          "rule_id": "tn-4g-bands",
+          "severity": "conditional",
+          "message": "4G certification in Tunisia requires support for both B1 and B20. Single-band devices are not eligible for approval."
+        }
+      }
+    },
+    {
+      "name": "tn-module-not-allowed",
+      "priority": 5,
+      "conditions": {
+        "all": [
+          { "fact": "scheme", "operator": "equal", "value": "module" }
+        ]
+      },
+      "event": {
+        "type": "validation",
+        "params": {
+          "rule_id": "tn-module-not-allowed",
+          "severity": "blocker",
+          "message": "Module-level approval is not available in Tunisia. Only full device certification is accepted."
+        }
+      }
+    }
+  ]
+}

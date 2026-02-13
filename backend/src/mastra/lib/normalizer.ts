@@ -5,8 +5,7 @@
 // ============================================================================
 
 import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolveDataPath } from './data-path.js';
 
 // ============================================================================
 // Lexicon loading + cache
@@ -22,10 +21,7 @@ let techReverse: Map<string, string> | null = null;
 let categoryReverse: Map<string, string> | null = null;
 
 function getLexiconPath(): string {
-  const __dirname = path.dirname(fileURLToPath(import.meta.url));
-  const srcPath = path.resolve(__dirname, '../../../data/aliases/lexicon.json');
-  if (fs.existsSync(srcPath)) return srcPath;
-  return path.resolve(__dirname, '../../data/aliases/lexicon.json');
+  return resolveDataPath('aliases/lexicon.json');
 }
 
 function loadLexicon(): Lexicon {
@@ -100,7 +96,18 @@ export function addLexiconMapping(
     }
   }
 
-  fs.writeFileSync(filePath, JSON.stringify(lexicon, null, 2), 'utf-8');
+  try {
+    fs.writeFileSync(filePath, JSON.stringify(lexicon, null, 2), 'utf-8');
+  } catch (err: any) {
+    if (err.code === 'EROFS' || err.code === 'EACCES') {
+      console.warn('[normalizer] Cannot write lexicon — read-only filesystem (cloud deployment)');
+      cachedLexicon = lexicon;
+      techReverse = null;
+      categoryReverse = null;
+      return { created: true, isNewCanonical };
+    }
+    throw err;
+  }
   return { created: true, isNewCanonical };
 }
 
