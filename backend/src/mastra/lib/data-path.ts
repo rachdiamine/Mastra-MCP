@@ -5,23 +5,29 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 /**
- * Resolves a data file/directory path, trying two locations:
+ * Resolves a data file/directory path, trying three locations:
  * 1. Source: src/mastra/lib/ → ../../../data/    (mastra dev, unbundled)
- * 2. Bundled: .mastra/output/ → ./data/          (mastra build / cloud)
- *
- * Note: `mastra build` copies src/mastra/public/* into .mastra/output/
- * WITHOUT the public/ wrapper, so public/data/ becomes output/data/.
+ * 2. Bundled local: .mastra/output/ → ../../data/ (mastra start, local fs)
+ * 3. Bundled cloud: .mastra/output/ → ./data/     (mastra build flattens src/mastra/public/* → output/*)
  */
 export function resolveDataPath(relativePath: string): string {
-  // 1. Original source location (mastra dev)
+  // 1. Original source location (mastra dev): src/mastra/lib/ → backend/data/
   const srcPath = resolve(__dirname, '../../../data', relativePath);
   if (existsSync(srcPath)) return srcPath;
 
-  // 2. Bundled output — public/data/ is flattened to output/data/
-  const bundledPath = resolve(__dirname, 'data', relativePath);
-  if (existsSync(bundledPath)) return bundledPath;
+  // 2. Bundled local: .mastra/output/ → backend/data/ (2 levels up)
+  const localBundledPath = resolve(__dirname, '../../data', relativePath);
+  if (existsSync(localBundledPath)) return localBundledPath;
 
-  // Fallback (will fail with ENOENT if neither exists, giving a clear error)
+  // 3. Bundled cloud: .mastra/output/data/ (build flattens public/ contents into output/)
+  const cloudBundledPath = resolve(__dirname, 'data', relativePath);
+  if (existsSync(cloudBundledPath)) return cloudBundledPath;
+
+  // Fallback (will fail with ENOENT, giving a clear error with all tried paths)
+  console.error(`[data-path] File not found in any location:
+    src: ${srcPath}
+    bundled-local: ${localBundledPath}
+    bundled-cloud: ${cloudBundledPath}`);
   return srcPath;
 }
 

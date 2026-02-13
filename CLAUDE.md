@@ -16,29 +16,24 @@ Mastra bundles all source files into a single `.mastra/output/index.mjs`. This m
 
 ### Pattern for loading data files
 
-Use the try-source-then-bundled pattern (same as `rule-engine.ts`, `normalizer.ts`, `pricelist.ts`, `customers.ts`):
+Use `resolveDataPath()` from `lib/data-path.ts` — it handles all environments:
 
 ```ts
-import { readFileSync, existsSync } from 'fs';
-import { resolve, dirname } from 'path';
-import { fileURLToPath } from 'url';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-function loadMyData(): MyType {
-  // Source location: src/mastra/lib/ -> ../../../data/ = backend/data/
-  const srcPath = resolve(__dirname, '../../../data/my-file.json');
-  if (existsSync(srcPath)) return JSON.parse(readFileSync(srcPath, 'utf-8'));
-  // Bundled location: .mastra/output/ -> ../../data/ = backend/data/
-  return JSON.parse(readFileSync(resolve(__dirname, '../../data/my-file.json'), 'utf-8'));
-}
+import { resolveDataPath } from '../lib/data-path.js';
+const filePath = resolveDataPath('classification-map.json');
+const dirPath = resolveDataPath('rules');
 ```
 
-**Adjust the `../` count based on the source file's depth:**
-- From `src/mastra/lib/*.ts` -> `../../../data/` (3 levels up)
-- From `src/mastra/steps/*.ts` -> `../../../data/` (3 levels up)
-- From `src/mastra/routes/*.ts` -> `../../../data/` (3 levels up)
-- Bundled always: `../../data/` (2 levels up from `.mastra/output/`)
+The resolver tries three locations in order:
+1. `../../../data/` — source mode (`mastra dev`, unbundled)
+2. `../../data/` — bundled local (`mastra start`, 2 levels up from `.mastra/output/`)
+3. `./data/` — bundled cloud (`mastra build` copies `src/mastra/public/*` → `.mastra/output/`)
+
+### Deploying data files to Mastra Cloud
+
+Data files must be duplicated in `src/mastra/public/data/` (in addition to `backend/data/`).
+`mastra build` copies `src/mastra/public/*` into `.mastra/output/` (flattened, without the `public/` wrapper).
+Keep both copies in sync — the source `data/` is used in dev, `public/data/` is deployed.
 
 ### Data directory structure
 
