@@ -9,7 +9,7 @@ export const processTicketRoute = registerApiRoute('/tickets/process', {
       const body = await c.req.json();
       const reducedTicket = reduceTicketWebhook(body);
       console.log(`[ticket-process] Sending Inngest event for ticket ${reducedTicket.ticketNumber}`);
-      await inngest.send({ name: 'zoho-desk/ticket.create', data: reducedTicket });
+      await inngest.send({ name: 'zoho-desk/ticket.update', data: reducedTicket });
       return c.json({ status: 'accepted', ticketNumber: reducedTicket.ticketNumber });
     } catch (err: any) {
       console.error('[ticket-process] Handler error:', err.message, err.stack);

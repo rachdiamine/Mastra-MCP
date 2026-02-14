@@ -2,7 +2,7 @@ import { inngest } from './inngest-init.js';
 
 export const zohoTicketHandler = inngest.createFunction(
   { id: 'zoho-ticket-handler' },
-  { event: 'zoho-desk/ticket.create' },
+  { event: 'zoho-desk/ticket.update' },
   async ({ event, step }) => {
     const result = await step.run('start-workflow', async () => {
       const { mastra } = await import('./index.js');
