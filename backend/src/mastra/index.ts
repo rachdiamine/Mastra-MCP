@@ -10,6 +10,9 @@ import { feedbackPageRoute, feedbackSubmitRoute } from './routes/feedback-page.j
 import { ticketProcessingWorkflow } from './workflows/ticket-processing.js';
 import { quoteTestWorkflow } from './workflows/quote-test.js';
 import { detectOriginFromRequest } from './lib/data-path.js';
+import { serve } from 'inngest/hono';
+import { inngest } from './inngest-init.js';
+import { zohoTicketHandler } from './inngest-functions.js';
 
 
 export const mastra = new Mastra({
@@ -47,6 +50,13 @@ export const mastra = new Mastra({
       allowHeaders: ['*'],
     },
     apiRoutes: [
+      {
+        path: '/api/inngest',
+        method: 'ALL',
+        createHandler: async () => {
+          return serve({ client: inngest, functions: [zohoTicketHandler] });
+        },
+      },
       processTicketRoute,
       ticketStatusRoute,
       resumeTicketRoute,

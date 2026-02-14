@@ -15,12 +15,14 @@ export const classifyTicketStep = createStep({
   id: 'classify-ticket',
   inputSchema: z.object({
     reducedTicket: z.any(),
+    runId: z.string().optional(),
   }),
   outputSchema: z.object({
     classification: z.any(),
   }),
   stateSchema: z.object({
     reducedTicket: z.any().optional(),
+    runId: z.string().optional(),
     classification: z.any().optional(),
     deskCommentId: z.string().optional(),
     aiStatusLog: z.array(z.string()).optional(),
@@ -40,7 +42,7 @@ export const classifyTicketStep = createStep({
     if (resumeData?.confirmedClassification) {
       console.log('[classify-ticket] Using human-confirmed classification');
       const classification = resumeData.confirmedClassification;
-      await setState({ ...state, classification });
+      await setState({ ...state, reducedTicket, runId: inputData.runId, classification });
       return { classification };
     }
 
@@ -109,7 +111,7 @@ export const classifyTicketStep = createStep({
       });
     }
 
-    await setState({ ...state, classification, deskCommentId, aiStatusLog });
+    await setState({ ...state, reducedTicket, runId: inputData.runId, classification, deskCommentId, aiStatusLog });
     return { classification };
   },
 });

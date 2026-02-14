@@ -1,27 +1,16 @@
 import { registerApiRoute } from '@mastra/core/server';
+import { reduceTicketWebhook } from '../lib/ticket-reducer.js';
+import { inngest } from '../inngest-init.js';
 
 export const processTicketRoute = registerApiRoute('/tickets/process', {
   method: 'POST',
   handler: async (c) => {
     try {
       const body = await c.req.json();
-      const mastra = c.get('mastra');
-      const workflow = mastra.getWorkflow('ticketProcessingWorkflow');
-      const run = await workflow.createRun();
-      console.log(`[ticket-process] Started workflow run: ${run.runId}`);
-
-      // Fire-and-forget: start the workflow in the background
-      run.start({ inputData: { rawPayload: body, runId: run.runId } }).then((result) => {
-        console.log(`[ticket-process] Run ${run.runId} finished with status: ${result.status}`);
-        if (result.status === 'suspended') {
-          console.log(`[ticket-process] Suspended steps:`, JSON.stringify(result.suspended));
-        }
-      }).catch((err) => {
-        console.error(`[ticket-process] Run ${run.runId} failed:`, err.message);
-      });
-
-      // Return immediately with the runId
-      return c.json({ runId: run.runId, status: 'running' });
+      const reducedTicket = reduceTicketWebhook(body);
+      console.log(`[ticket-process] Sending Inngest event for ticket ${reducedTicket.ticketNumber}`);
+      await inngest.send({ name: 'zoho-desk/ticket.create', data: reducedTicket });
+      return c.json({ status: 'accepted', ticketNumber: reducedTicket.ticketNumber });
     } catch (err: any) {
       console.error('[ticket-process] Handler error:', err.message, err.stack);
       return c.json({ error: err.message }, 500);
