@@ -11,7 +11,8 @@ export const feedbackPageRoute = registerApiRoute('/feedback/:ticketId/:stepId',
     const session = await getSession(c);
     if (!session) {
       const returnUrl = `/feedback/${c.req.param('ticketId')}/${c.req.param('stepId')}`;
-      return c.redirect(`/auth/login?redirect_to=${encodeURIComponent(returnUrl)}`);
+      const loginUrl = `/auth/login?redirect_to=${encodeURIComponent(returnUrl)}`;
+      return c.html(`<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=${loginUrl}"><script>window.location.href=${JSON.stringify(loginUrl)}</script></head><body>Redirecting to login…</body></html>`);
     }
 
     const ticketId = c.req.param('ticketId');

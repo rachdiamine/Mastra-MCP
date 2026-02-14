@@ -117,7 +117,9 @@ export const authCallbackRoute = registerApiRoute('/auth/callback', {
       };
 
       await setSession(c, session);
-      return c.redirect(redirectTo);
+      // Client-side redirect: ensures Set-Cookie header reaches the browser
+      // (Mastra Cloud proxy follows 302s internally, swallowing cookies)
+      return c.html(`<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=${redirectTo}"><script>window.location.href=${JSON.stringify(redirectTo)}</script></head><body>Redirecting…</body></html>`);
     } catch (err: any) {
       console.error('[auth] Callback error:', err.message);
       return c.json({ error: err.message }, 500);
