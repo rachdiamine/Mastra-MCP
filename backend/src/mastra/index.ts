@@ -13,6 +13,7 @@ import { detectOriginFromRequest } from './lib/data-path.js';
 import { serve } from 'inngest/hono';
 import { inngest } from './inngest-init.js';
 import { zohoTicketHandler } from './inngest-functions.js';
+import { authLoginRoute, authCallbackRoute, authLogoutRoute } from './routes/auth-routes.js';
 
 
 export const mastra = new Mastra({
@@ -69,6 +70,9 @@ export const mastra = new Mastra({
       zohoEstimateRoute,
       feedbackPageRoute,
       feedbackSubmitRoute,
+      authLoginRoute,
+      authCallbackRoute,
+      authLogoutRoute,
     ],
   },
 });

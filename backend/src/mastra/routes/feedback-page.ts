@@ -1,4 +1,5 @@
 import { registerApiRoute } from '@mastra/core/server';
+import { getSession } from '../lib/zoho-auth.js';
 
 // ---------------------------------------------------------------------------
 // GET /feedback/:ticketId/:stepId — Render feedback form
@@ -7,6 +8,12 @@ import { registerApiRoute } from '@mastra/core/server';
 export const feedbackPageRoute = registerApiRoute('/feedback/:ticketId/:stepId', {
   method: 'GET',
   handler: async (c) => {
+    const session = await getSession(c);
+    if (!session) {
+      const returnUrl = `/feedback/${c.req.param('ticketId')}/${c.req.param('stepId')}`;
+      return c.redirect(`/auth/login?redirect_to=${encodeURIComponent(returnUrl)}`);
+    }
+
     const ticketId = c.req.param('ticketId');
     const stepId = c.req.param('stepId');
     const html = `<!DOCTYPE html>
@@ -120,6 +127,11 @@ export const feedbackPageRoute = registerApiRoute('/feedback/:ticketId/:stepId',
 export const feedbackSubmitRoute = registerApiRoute('/feedback', {
   method: 'POST',
   handler: async (c) => {
+    const session = await getSession(c);
+    if (!session) {
+      return c.json({ error: 'Authentication required' }, 401);
+    }
+
     const { ticketId, stepId, rating, comment } = await c.req.json();
 
     if (!ticketId || !stepId || !rating) {

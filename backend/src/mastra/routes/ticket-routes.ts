@@ -1,6 +1,7 @@
 import { registerApiRoute } from '@mastra/core/server';
 import { reduceTicketWebhook } from '../lib/ticket-reducer.js';
 import { inngest } from '../inngest-init.js';
+import { getSession } from '../lib/zoho-auth.js';
 
 export const processTicketRoute = registerApiRoute('/tickets/process', {
   method: 'POST',
@@ -103,6 +104,11 @@ export const ticketStatusRoute = registerApiRoute('/tickets/:runId/status', {
 export const resumeTicketRoute = registerApiRoute('/tickets/resume', {
   method: 'POST',
   handler: async (c) => {
+    const session = await getSession(c);
+    if (!session) {
+      return c.json({ error: 'Authentication required' }, 401);
+    }
+
     const { runId, stepId, resumeData } = await c.req.json();
     const mastra = c.get('mastra');
     const storage = mastra.getStorage();

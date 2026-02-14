@@ -1,8 +1,15 @@
 import { registerApiRoute } from '@mastra/core/server';
+import { getSession } from '../lib/zoho-auth.js';
 
 export const quoteReviewRoute = registerApiRoute('/quote-review/:runId', {
   method: 'GET',
   handler: async (c) => {
+    const session = await getSession(c);
+    if (!session) {
+      const returnUrl = `/quote-review/${c.req.param('runId')}`;
+      return c.redirect(`/auth/login?redirect_to=${encodeURIComponent(returnUrl)}`);
+    }
+
     const runId = c.req.param('runId');
     const html = `<!DOCTYPE html>
 <html lang="en">
