@@ -47,8 +47,10 @@ export const authLoginRoute = registerApiRoute('/auth/login', {
     authUrl.searchParams.set('prompt', 'consent');
     authUrl.searchParams.set('state', state);
 
-    console.log('[auth] Redirecting to Zoho login, redirect_to=%s', redirectTo);
-    return c.redirect(authUrl.toString());
+    const target = authUrl.toString();
+    console.log('[auth] Redirecting to Zoho login, redirect_to=%s, url=%s', redirectTo, target);
+    // Client-side redirect: avoids proxy following the 302 to Zoho internally
+    return c.html(`<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=${target}"><script>window.location.href=${JSON.stringify(target)}</script></head><body>Redirecting to Zoho login…</body></html>`);
   },
 });
 
