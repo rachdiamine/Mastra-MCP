@@ -78,14 +78,26 @@ export interface EstimateResult {
 export async function createEstimate(params: {
   customerId: string;
   lineItems: EstimateLineItem[];
+  contextId?: string;
+  locationId?: string;
+  templateId?: string;
 }): Promise<EstimateResult> {
   const { organizationId, apiBase } = getConfig();
   const token = await getAccessToken();
 
-  const body = {
+  const updateId = crypto.randomUUID().slice(0, 8);
+  const customFields: Array<{ api_name: string; value: string }> = [
+    { api_name: 'cf_updateid', value: updateId },
+  ];
+  if (params.contextId) {
+    customFields.push({ api_name: 'cf_contextid', value: params.contextId });
+  }
+
+  const body: Record<string, any> = {
     customer_id: params.customerId,
     discount_type: 'item_level',
     is_discount_before_tax: true,
+    custom_fields: customFields,
     line_items: params.lineItems.map((li) => ({
       item_id: li.item_id,
       rate: li.rate,
@@ -96,8 +108,10 @@ export async function createEstimate(params: {
       ],
     })),
   };
+  if (params.locationId) body.branch_id = params.locationId;
+  if (params.templateId) body.template_id = params.templateId;
 
-  console.log('[zoho] Creating estimate for customer %s with %d items', params.customerId, params.lineItems.length);
+  console.log('[zoho] Creating estimate for customer %s with %d items (updateId=%s)', params.customerId, params.lineItems.length, updateId);
 
   const res = await fetch(
     `${apiBase}/books/v3/estimates?organization_id=${organizationId}`,
@@ -132,14 +146,26 @@ export async function updateEstimate(params: {
   estimateId: string;
   customerId: string;
   lineItems: EstimateLineItem[];
+  contextId?: string;
+  locationId?: string;
+  templateId?: string;
 }): Promise<EstimateResult> {
   const { organizationId, apiBase } = getConfig();
   const token = await getAccessToken();
 
-  const body = {
+  const updateId = crypto.randomUUID().slice(0, 8);
+  const customFields: Array<{ api_name: string; value: string }> = [
+    { api_name: 'cf_updateid', value: updateId },
+  ];
+  if (params.contextId) {
+    customFields.push({ api_name: 'cf_contextid', value: params.contextId });
+  }
+
+  const body: Record<string, any> = {
     customer_id: params.customerId,
     discount_type: 'item_level',
     is_discount_before_tax: true,
+    custom_fields: customFields,
     line_items: params.lineItems.map((li) => ({
       item_id: li.item_id,
       rate: li.rate,
@@ -150,9 +176,10 @@ export async function updateEstimate(params: {
       ],
     })),
   };
+  if (params.locationId) body.branch_id = params.locationId;
+  if (params.templateId) body.template_id = params.templateId;
 
-  console.log('[zoho] Updating estimate %s with %d items', params.estimateId, params.lineItems.length);
-  console.log('[zoho] Update body:', JSON.stringify(body, null, 2));
+  console.log('[zoho] Updating estimate %s with %d items (updateId=%s)', params.estimateId, params.lineItems.length, updateId);
 
   const res = await fetch(
     `${apiBase}/books/v3/estimates/${params.estimateId}?organization_id=${organizationId}`,

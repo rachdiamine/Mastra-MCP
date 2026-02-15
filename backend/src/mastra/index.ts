@@ -12,7 +12,7 @@ import { quoteTestWorkflow } from './workflows/quote-test.js';
 import { detectOriginFromRequest } from './lib/data-path.js';
 import { serve } from 'inngest/hono';
 import { inngest } from './inngest-init.js';
-import { zohoTicketHandler } from './inngest-functions.js';
+import { zohoTicketHandler, quoteReviewWatcher } from './inngest-functions.js';
 import { authLoginRoute, authCallbackRoute, authLogoutRoute } from './routes/auth-routes.js';
 
 
@@ -55,7 +55,7 @@ export const mastra = new Mastra({
         path: '/api/inngest',
         method: 'ALL',
         createHandler: async () => {
-          return serve({ client: inngest, functions: [zohoTicketHandler] });
+          return serve({ client: inngest, functions: [zohoTicketHandler, quoteReviewWatcher] });
         },
       },
       processTicketRoute,

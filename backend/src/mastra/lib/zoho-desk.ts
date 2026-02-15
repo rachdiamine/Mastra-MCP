@@ -134,9 +134,10 @@ export async function updateTicketComment(params: {
 // Timestamp helper for status lines
 // ---------------------------------------------------------------------------
 
-export function formatStatusLine(msg: string): string {
+export function formatStatusLine(msg: string, actor?: string): string {
   const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
-  return `[${now}] ${msg}`;
+  const actorSuffix = actor ? ` (${actor})` : '';
+  return `[${now}] ${msg}${actorSuffix}`;
 }
 
 // ---------------------------------------------------------------------------

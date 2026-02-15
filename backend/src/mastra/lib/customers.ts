@@ -8,6 +8,8 @@ export interface Customer {
   address: string;
   currencyCode: string;
   pricelistName: string;
+  locationId: string;
+  templateId: string;
 }
 
 let cachedCustomers: Customer[] | null = null;
@@ -41,6 +43,8 @@ export function loadCustomers(): Customer[] {
         address: parts.join(', '),
         currencyCode: row['Currency Code'] || 'USD',
         pricelistName: row['Price List'] || '',
+        locationId: row['Location ID'] || '',
+        templateId: row['Template ID'] || '',
       };
     });
 

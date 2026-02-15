@@ -2,6 +2,7 @@ import { registerApiRoute } from '@mastra/core/server';
 import { reduceTicketWebhook } from '../lib/ticket-reducer.js';
 import { inngest } from '../inngest-init.js';
 import { getSession } from '../lib/zoho-auth.js';
+import { findSnapshot, findSuspendedWorkflowKey } from '../lib/workflow-utils.js';
 
 export const processTicketRoute = registerApiRoute('/tickets/process', {
   method: 'POST',
@@ -18,43 +19,6 @@ export const processTicketRoute = registerApiRoute('/tickets/process', {
     }
   },
 });
-
-// Helper: find the best snapshot for a runId across both workflows.
-// Prefers suspended/success/failed over pending (which can be phantom from createRun).
-async function findSnapshot(workflowStore: any, runId: string) {
-  const ticketSnap = await workflowStore?.loadWorkflowSnapshot({
-    runId,
-    workflowName: 'ticket-processing',
-  });
-  const quoteTestSnap = await workflowStore?.loadWorkflowSnapshot({
-    runId,
-    workflowName: 'quote-test',
-  });
-
-  // Prefer whichever has a meaningful status (suspended/success/failed)
-  for (const snap of [ticketSnap, quoteTestSnap]) {
-    if (snap && snap.status !== 'pending') return snap;
-  }
-  // Fall back to any snapshot that exists
-  return ticketSnap || quoteTestSnap || null;
-}
-
-// Helper: determine which workflow key to use for resume based on stored snapshots
-async function findSuspendedWorkflowKey(workflowStore: any, runId: string): Promise<string | null> {
-  const ticketSnap = await workflowStore?.loadWorkflowSnapshot({
-    runId,
-    workflowName: 'ticket-processing',
-  });
-  if (ticketSnap?.status === 'suspended') return 'ticketProcessingWorkflow';
-
-  const quoteTestSnap = await workflowStore?.loadWorkflowSnapshot({
-    runId,
-    workflowName: 'quote-test',
-  });
-  if (quoteTestSnap?.status === 'suspended') return 'quoteTestWorkflow';
-
-  return null;
-}
 
 export const ticketStatusRoute = registerApiRoute('/tickets/:runId/status', {
   method: 'GET',
@@ -121,11 +85,36 @@ export const resumeTicketRoute = registerApiRoute('/tickets/resume', {
       return c.json({ runId, status: 'error', message: 'No suspended workflow found for this runId' }, 404);
     }
 
-    console.log(`[resume] Resuming ${workflowKey} run ${runId} at step ${stepId}, action=${resumeData?.action}`);
+    // Inject authenticated user's name so workflow steps can attribute actions
+    resumeData.userName = session.name;
+
+    console.log(`[resume] Resuming ${workflowKey} run ${runId} at step ${stepId}, action=${resumeData?.action}, user=${session.name}`);
     const workflow = mastra.getWorkflow(workflowKey);
     const run = await workflow.createRun({ runId });
     const result = await run.resume({ step: stepId, resumeData });
     console.log(`[resume] Resume completed: status=${result.status}`);
+
+    // Register Inngest watcher for Zoho estimate updates — ONLY on first estimate creation.
+    // Subsequent saves (updates) must NOT re-send estimate-linked, or duplicate watchers
+    // accumulate and all wake on the same contextUpdate, causing duplicate syncs.
+    // The watcher's own re-watch loop handles continuity after the first registration.
+    const isFirstSave = resumeData.action === 'save' && !resumeData.existingEstimate;
+    if (isFirstSave && result.status === 'suspended') {
+      const snapshot = await findSnapshot(workflowStore, runId);
+      const estimateResult = snapshot?.context?.['create-quote']?.suspendPayload?.estimateResult;
+      if (estimateResult?.estimateId) {
+        try {
+          await inngest.send({
+            name: 'quote-review/estimate-linked',
+            data: { runId, contextId: runId, estimate_id: estimateResult.estimateId },
+          });
+          console.log(`[resume] Sent quote-review/estimate-linked for runId=${runId}, estimateId=${estimateResult.estimateId}`);
+        } catch (err: any) {
+          console.error('[resume] Failed to send estimate-linked event:', err.message);
+        }
+      }
+    }
+
     return c.json({ runId, status: result.status, result });
   },
 });

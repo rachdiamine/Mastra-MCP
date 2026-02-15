@@ -77,7 +77,7 @@ export const createQuoteStep = createStep({
     estimateResult: z.any().optional(),
   }),
   resumeSchema: z.object({
-    action: z.enum(['save', 'reapply']),
+    action: z.enum(['save', 'reapply', 'sync']),
     deviceContext: z.object({
       technologies: z.array(z.string()),
       productType: z.string(),
@@ -89,12 +89,16 @@ export const createQuoteStep = createStep({
     selectedCustomer: z.object({
       name: z.string(),
       contactId: z.string(),
+      locationId: z.string().optional(),
+      templateId: z.string().optional(),
     }).nullish(),
     existingEstimate: z.object({
       estimateId: z.string(),
       estimateNumber: z.string(),
       estimateUrl: z.string(),
     }).nullish(),
+    zohoEstimate: z.any().optional(),
+    userName: z.string().optional(),
   }),
   execute: async ({ inputData, resumeData, suspend, state, setState }) => {
     // --- 1. Resolve extraction (from input or state) ---
@@ -235,9 +239,9 @@ export const createQuoteStep = createStep({
       return links;
     }
 
-    async function appendStatus(msg: string) {
+    async function appendStatus(msg: string, actor?: string) {
       if (!ticketId) return;
-      const line = formatStatusLine(msg);
+      const line = formatStatusLine(msg, actor);
       aiStatusLog = [line, ...aiStatusLog];
       try {
         deskCommentId = await upsertStatusComment({
@@ -254,7 +258,38 @@ export const createQuoteStep = createStep({
       await setState({ ...state, deviceContext, deskCommentId, aiStatusLog });
     }
 
-    // --- 9. Handle save action ---
+    // --- Resolve actor name for comments ---
+    const actor = resumeData?.userName || undefined;
+
+    // --- 9a. Handle sync action (from Zoho Books estimate webhook) ---
+    if (resumeData?.action === 'sync') {
+      const zohoEst = resumeData.zohoEstimate;
+      console.log('[create-quote] Syncing estimate from Zoho: %s (%s)', zohoEst?.estimate_number, zohoEst?.status);
+
+      const updatedEstimateResult = {
+        estimateId: zohoEst.estimate_id,
+        estimateNumber: zohoEst.estimate_number,
+        estimateUrl: zohoEst.estimate_url,
+        status: zohoEst.status,
+        total: zohoEst.total,
+        currencyCode: zohoEst.currency_code,
+        currencySymbol: zohoEst.currency_symbol,
+        lineItems: zohoEst.line_items,
+        lastModifiedTime: zohoEst.last_modified_time,
+      };
+
+      const statusMsg = `Estimate ${zohoEst.estimate_number} synced — ${zohoEst.status}, ${zohoEst.currency_symbol}${zohoEst.total}`;
+      await appendStatus(statusMsg, 'Zoho');
+
+      return await suspend({
+        reason: `Estimate synced from Zoho Books (${zohoEst.status}).`,
+        ...suspendBase,
+        savedState: undefined,
+        estimateResult: updatedEstimateResult,
+      });
+    }
+
+    // --- 9b. Handle save action ---
     if (resumeData?.action === 'save') {
       const confirmed = resumeData.confirmedQuote;
       const customer = resumeData.selectedCustomer;
@@ -287,21 +322,21 @@ export const createQuoteStep = createStep({
 
       let estimateResult;
       try {
+        const estimateOpts = {
+          customerId: customer.contactId,
+          lineItems: zohoLineItems,
+          contextId: runId || undefined,
+          locationId: customer.locationId || undefined,
+          templateId: customer.templateId || undefined,
+        };
         if (existingId) {
-          estimateResult = await updateEstimate({
-            estimateId: existingId,
-            customerId: customer.contactId,
-            lineItems: zohoLineItems,
-          });
+          estimateResult = await updateEstimate({ estimateId: existingId, ...estimateOpts });
         } else {
-          estimateResult = await createEstimate({
-            customerId: customer.contactId,
-            lineItems: zohoLineItems,
-          });
+          estimateResult = await createEstimate(estimateOpts);
         }
       } catch (err: any) {
         console.error('[create-quote] Zoho estimate %s failed:', existingId ? 'update' : 'creation', err.message);
-        await appendStatus(`Estimate save FAILED`);
+        await appendStatus(`Estimate save FAILED`, actor);
         return await suspend({
           reason: `Estimate ${existingId ? 'update' : 'creation'} failed: ${err.message}. Fix and retry.`,
           ...suspendBase,
@@ -318,7 +353,7 @@ export const createQuoteStep = createStep({
       const estAdvSummary = blockerCount > 0
         ? ` — <span style="color:red">${blockerCount} blocker${blockerCount > 1 ? 's' : ''}</span>${advCount > blockerCount ? `, ${advCount - blockerCount} advisory` : ''}`
         : advCount > 0 ? ` — ${advCount} advisory` : '';
-      await appendStatus(`Estimate ${estLink} ${existingId ? 'updated' : 'created'}${estAdvSummary}`);
+      await appendStatus(`Estimate ${estLink} ${existingId ? 'updated' : 'created'}${estAdvSummary}`, actor);
 
       // Re-suspend with estimate result so user sees the outcome
       return await suspend({
@@ -342,7 +377,7 @@ export const createQuoteStep = createStep({
     if (resumeData?.action === 'reapply') {
       const changeSummary = diffDeviceContext(state.deviceContext, deviceContext);
       const changeDetail = changeSummary ? ` (${changeSummary})` : '';
-      await appendStatus(`Rules reapplied — ${lineSummary}${changeDetail}`);
+      await appendStatus(`Rules reapplied — ${lineSummary}${changeDetail}`, actor);
     } else {
       const reviewLink = runId
         ? `<a href="${appBase}/quote-review/${runId}">Quote ready</a>`
