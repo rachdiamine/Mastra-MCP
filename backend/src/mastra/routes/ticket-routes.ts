@@ -1,24 +1,6 @@
 import { registerApiRoute } from '@mastra/core/server';
-import { reduceTicketWebhook } from '../lib/ticket-reducer.js';
-import { inngest } from '../inngest-init.js';
 import { getSession } from '../lib/zoho-auth.js';
 import { findSnapshot, findSuspendedWorkflowKey } from '../lib/workflow-utils.js';
-
-export const processTicketRoute = registerApiRoute('/tickets/process', {
-  method: 'POST',
-  handler: async (c) => {
-    try {
-      const body = await c.req.json();
-      const reducedTicket = reduceTicketWebhook(body);
-      console.log(`[ticket-process] Sending Inngest event for ticket ${reducedTicket.ticketNumber}`);
-      await inngest.send({ name: 'zoho-desk/ticket.update', data: reducedTicket });
-      return c.json({ status: 'accepted', ticketNumber: reducedTicket.ticketNumber });
-    } catch (err: any) {
-      console.error('[ticket-process] Handler error:', err.message, err.stack);
-      return c.json({ error: err.message }, 500);
-    }
-  },
-});
 
 export const ticketStatusRoute = registerApiRoute('/tickets/:runId/status', {
   method: 'GET',
@@ -42,7 +24,7 @@ export const ticketStatusRoute = registerApiRoute('/tickets/:runId/status', {
       // Log what's in the create-quote context for debugging
       if (context['create-quote']) {
         const cq = context['create-quote'];
-        console.log(`[status] create-quote context: status=${cq.status}, hasSuspendPayload=${!!cq.suspendPayload}, hasSavedState=${!!cq.suspendPayload?.savedState}`);
+        console.log(`[status] create-quote context: status=${cq.status}, hasSuspendPayload=${!!cq.suspendPayload}`);
       }
       if (context['create-quote']?.suspendPayload) {
         response.suspendedStep = 'create-quote';
@@ -93,27 +75,6 @@ export const resumeTicketRoute = registerApiRoute('/tickets/resume', {
     const run = await workflow.createRun({ runId });
     const result = await run.resume({ step: stepId, resumeData });
     console.log(`[resume] Resume completed: status=${result.status}`);
-
-    // Register Inngest watcher for Zoho estimate updates — ONLY on first estimate creation.
-    // Subsequent saves (updates) must NOT re-send estimate-linked, or duplicate watchers
-    // accumulate and all wake on the same contextUpdate, causing duplicate syncs.
-    // The watcher's own re-watch loop handles continuity after the first registration.
-    const isFirstSave = resumeData.action === 'save' && !resumeData.existingEstimate;
-    if (isFirstSave && result.status === 'suspended') {
-      const snapshot = await findSnapshot(workflowStore, runId);
-      const estimateResult = snapshot?.context?.['create-quote']?.suspendPayload?.estimateResult;
-      if (estimateResult?.estimateId) {
-        try {
-          await inngest.send({
-            name: 'quote-review/estimate-linked',
-            data: { runId, contextId: runId, estimate_id: estimateResult.estimateId },
-          });
-          console.log(`[resume] Sent quote-review/estimate-linked for runId=${runId}, estimateId=${estimateResult.estimateId}`);
-        } catch (err: any) {
-          console.error('[resume] Failed to send estimate-linked event:', err.message);
-        }
-      }
-    }
 
     return c.json({ runId, status: result.status, result });
   },

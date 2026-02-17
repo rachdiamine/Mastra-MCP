@@ -28,6 +28,7 @@ export const ticketProcessingWorkflow = createWorkflow({
     runId: z.string().optional(),
     deskCommentId: z.string().optional(),
     aiStatusLog: z.array(z.string()).optional(),
+    currentQuote: z.any().optional(),
     events: z.array(z.object({
       type: z.string(),
       timestamp: z.string(),

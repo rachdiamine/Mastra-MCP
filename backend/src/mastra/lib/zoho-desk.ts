@@ -111,7 +111,7 @@ export async function updateTicketComment(params: {
   console.log('[zoho-desk] Updating comment %s on ticket %s', params.commentId, params.ticketId);
 
   const res = await fetch(`${apiBase}/api/v1/tickets/${params.ticketId}/comments/${params.commentId}`, {
-    method: 'PATCH',
+    method: 'PUT',
     headers: {
       Authorization: `Zoho-oauthtoken ${token}`,
       'Content-Type': 'application/json',

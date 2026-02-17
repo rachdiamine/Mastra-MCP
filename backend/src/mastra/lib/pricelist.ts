@@ -1,22 +1,31 @@
-import fs from 'node:fs';
-import Papa from 'papaparse';
+/**
+ * Item catalog + sales pricelist rates — reads from LibSQL DB.
+ * Two-layer model:
+ *   - `items` table = base catalog (from all-Items.csv upload)
+ *   - `sales_pricelist_rates` table = per-customer pricelist overrides
+ *
+ * Matching logic (pickBestMatch, matchLineItems) is preserved from the original.
+ */
+import { getDb } from './db.js';
 import { buildDeviceProfile, type DeviceContext } from './normalizer.js';
 import { evaluateQuote, type Advisory } from './rule-engine.js';
-import { resolveDataPath } from './data-path.js';
 
 // ============================================================================
 // TYPES
 // ============================================================================
 
-export interface PricelistEntry {
-  itemId: string; // Zoho Books Item ID
+export interface ItemEntry {
+  itemId: string;
+  itemName: string;        // short code like [Mor.8] — join key for pricelist
   countryCode: string;
   displayName: string;
-  price: number;
+  baseRate: number;
+  currencyCode: string;
   leadtimeWeeks: string;
   sampleNeeded: string;
   validityYears: string;
   requirements: string;
+  authority: string;
 }
 
 export interface QuoteLineMatch {
@@ -26,8 +35,8 @@ export interface QuoteLineMatch {
   countryCode: string;
   serviceType: string;
   quantity: number;
-  selectedEntry: PricelistEntry | null;
-  allEntries: PricelistEntry[];
+  selectedEntry: ItemEntry | null;
+  allEntries: ItemEntry[];
   matchConfidence: 'high' | 'medium' | 'low';
   matchReason: string;
   advisories: Advisory[];
@@ -35,62 +44,192 @@ export interface QuoteLineMatch {
 }
 
 // ============================================================================
-// ITEM LIST LOADING
+// ITEM LOADING (from DB)
 // ============================================================================
 
-let cachedEntries: PricelistEntry[] | null = null;
-
-/** Clear the in-memory item list cache so next call re-reads the CSV. */
-export function clearPricelistCache(): void {
-  cachedEntries = null;
-  console.log('[pricelist] Item list cache cleared');
+/** Load all active, sellable items from DB. */
+export async function loadItems(): Promise<ItemEntry[]> {
+  const db = await getDb();
+  const result = await db.execute(
+    "SELECT * FROM items WHERE status = 'Active' AND sellable = 'true' ORDER BY item_name, country_code",
+  );
+  return result.rows.map(rowToItem);
 }
 
-export function loadPricelist(): PricelistEntry[] {
-  if (cachedEntries) return cachedEntries;
-
-  const csvPath = resolveDataPath('itemlist/all-Items.csv');
-  const csvText = fs.readFileSync(csvPath, 'utf-8');
-  const parsed = Papa.parse<Record<string, string>>(csvText, { header: true, skipEmptyLines: true });
-
-  cachedEntries = parsed.data
-    .filter((row) =>
-      row['Item ID'] &&
-      row['CF.country_code'] &&
-      row['CF.country_code'].trim().length === 2 &&
-      row['Status'] === 'Active' &&
-      row['Sellable'] === 'TRUE',
-    )
-    .map((row) => ({
-      itemId: row['Item ID'].trim(),
-      countryCode: row['CF.country_code'].trim().toUpperCase(),
-      displayName: row['Description'] || row['Item Name'] || '',
-      price: parseFloat(row['Rate']) || 0,
-      leadtimeWeeks: row['CF.Leadtime_weeks'] || '',
-      sampleNeeded: row['CF.sample'] === '1' ? 'Yes' : 'No',
-      validityYears: row['CF.validity'] || '',
-      requirements: row['CF.Requirements'] || '',
-    }));
-
-  console.log(`[pricelist] Loaded ${cachedEntries.length} items from all-Items.csv`);
-  return cachedEntries;
+/** Return sorted unique country codes that have items. */
+export async function getAvailableCountries(): Promise<string[]> {
+  const db = await getDb();
+  const result = await db.execute(
+    "SELECT DISTINCT country_code FROM items WHERE status = 'Active' AND sellable = 'true' ORDER BY country_code",
+  );
+  return result.rows.map((r) => String(r.country_code));
 }
 
-/** Return sorted unique country codes that have active pricelist items. */
-export function getAvailableCountries(): string[] {
-  const entries = loadPricelist();
-  return [...new Set(entries.map((e) => e.countryCode))].sort();
+function rowToItem(row: any): ItemEntry {
+  return {
+    itemId: row.item_id || '',
+    itemName: row.item_name || '',
+    countryCode: row.country_code || '',
+    displayName: row.display_name || '',
+    baseRate: Number(row.base_rate) || 0,
+    currencyCode: row.currency_code || '',
+    leadtimeWeeks: row.leadtime_weeks || '',
+    sampleNeeded: row.sample_needed || 'No',
+    validityYears: row.validity_years || '',
+    requirements: row.requirements || '',
+    authority: row.authority || '',
+  };
 }
 
 // ============================================================================
-// MATCHING
+// SALES PRICELIST RATES (from DB)
+// ============================================================================
+
+export interface PricelistRate {
+  itemName: string;
+  rate: number;
+}
+
+/** Load pricelist rates for a given pricelist name. Returns { currency_code, rates: Map<item_name, rate> }. */
+export async function loadPricelistRates(
+  pricelistName: string,
+): Promise<{ currencyCode: string; rates: Map<string, number> }> {
+  const db = await getDb();
+  const result = await db.execute({
+    sql: 'SELECT item_name, rate, currency_code FROM sales_pricelist_rates WHERE pricelist_name = ?',
+    args: [pricelistName],
+  });
+
+  const rates = new Map<string, number>();
+  let currencyCode = 'USD';
+  for (const row of result.rows) {
+    rates.set(String(row.item_name), Number(row.rate));
+    if (row.currency_code) currencyCode = String(row.currency_code);
+  }
+
+  return { currencyCode, rates };
+}
+
+/** Apply pricelist rates to line items in-place. Returns the same array. */
+export function applyPricelistRates(
+  lineItems: Array<{ item_name: string; rate: number; [k: string]: any }>,
+  rates: Map<string, number>,
+): void {
+  for (const li of lineItems) {
+    const pricelistRate = rates.get(li.item_name);
+    if (pricelistRate !== undefined) {
+      li.rate = pricelistRate;
+    }
+  }
+}
+
+// ============================================================================
+// UPSERT FUNCTIONS (for admin CSV upload)
+// ============================================================================
+
+/** Replace all items in DB. */
+export async function upsertItems(items: ItemEntry[]): Promise<void> {
+  const db = await getDb();
+  await db.execute('DELETE FROM items');
+
+  const batchSize = 50;
+  for (let i = 0; i < items.length; i += batchSize) {
+    const batch = items.slice(i, i + batchSize);
+    const placeholders = batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+    const args = batch.flatMap((it) => [
+      it.itemId, it.itemName, it.countryCode, it.displayName,
+      it.baseRate, it.currencyCode, it.authority,
+      it.leadtimeWeeks, it.sampleNeeded, it.validityYears, it.requirements,
+      'Active', 'true',
+    ]);
+    await db.execute({
+      sql: `INSERT INTO items (item_id, item_name, country_code, display_name, base_rate, currency_code, authority, leadtime_weeks, sample_needed, validity_years, requirements, status, sellable) VALUES ${placeholders}`,
+      args,
+    });
+  }
+
+  console.log(`[pricelist] Upserted ${items.length} items`);
+}
+
+/** Replace all sales pricelist rates in DB. */
+export async function upsertSalesPricelistRates(
+  rows: Array<{ pricelistName: string; pricelistId: string; currencyCode: string; itemName: string; rate: number }>,
+): Promise<void> {
+  const db = await getDb();
+  await db.execute('DELETE FROM sales_pricelist_rates');
+
+  const batchSize = 50;
+  for (let i = 0; i < rows.length; i += batchSize) {
+    const batch = rows.slice(i, i + batchSize);
+    const placeholders = batch.map(() => '(?, ?, ?, ?, ?)').join(', ');
+    const args = batch.flatMap((r) => [
+      r.pricelistName, r.pricelistId, r.currencyCode, r.itemName, r.rate,
+    ]);
+    await db.execute({
+      sql: `INSERT INTO sales_pricelist_rates (pricelist_name, pricelist_id, currency_code, item_name, rate) VALUES ${placeholders}`,
+      args,
+    });
+  }
+
+  console.log(`[pricelist] Upserted ${rows.length} sales pricelist rates`);
+}
+
+/** Get counts for admin page. */
+export async function getItemCount(): Promise<number> {
+  const db = await getDb();
+  const result = await db.execute('SELECT COUNT(*) as cnt FROM items');
+  return Number(result.rows[0]?.cnt ?? 0);
+}
+
+export async function getSalesPricelistRateCount(): Promise<number> {
+  const db = await getDb();
+  const result = await db.execute('SELECT COUNT(*) as cnt FROM sales_pricelist_rates');
+  return Number(result.rows[0]?.cnt ?? 0);
+}
+
+/** Get preview rows for admin page. */
+export async function getItemPreview(limit = 10): Promise<ItemEntry[]> {
+  const db = await getDb();
+  const result = await db.execute({ sql: 'SELECT * FROM items ORDER BY item_name LIMIT ?', args: [limit] });
+  return result.rows.map(rowToItem);
+}
+
+export async function getSalesPricelistPreview(limit = 10): Promise<any[]> {
+  const db = await getDb();
+  const result = await db.execute({
+    sql: 'SELECT pricelist_name, item_name, rate, currency_code FROM sales_pricelist_rates ORDER BY pricelist_name, item_name LIMIT ?',
+    args: [limit],
+  });
+  return result.rows.map((r) => ({
+    pricelistName: r.pricelist_name,
+    itemName: r.item_name,
+    rate: r.rate,
+    currencyCode: r.currency_code,
+  }));
+}
+
+/** Get distinct pricelist names with currency codes (for pricelist selector). */
+export async function getDistinctPricelists(): Promise<Array<{ name: string; currencyCode: string; itemCount: number }>> {
+  const db = await getDb();
+  const result = await db.execute(
+    'SELECT pricelist_name, currency_code, COUNT(*) as cnt FROM sales_pricelist_rates GROUP BY pricelist_name ORDER BY pricelist_name',
+  );
+  return result.rows.map((r) => ({
+    name: String(r.pricelist_name),
+    currencyCode: String(r.currency_code || 'USD'),
+    itemCount: Number(r.cnt),
+  }));
+}
+
+// ============================================================================
+// MATCHING (preserved from original, adapted for ItemEntry)
 // ============================================================================
 
 function pickBestMatch(
-  entries: PricelistEntry[],
+  entries: ItemEntry[],
   serviceType: string,
   itemCategory: string | null,
-): PricelistEntry | null {
+): ItemEntry | null {
   if (entries.length === 0) return null;
 
   if (itemCategory) {
@@ -139,12 +278,12 @@ export async function matchLineItems(
     service_type: string;
     quantity?: number;
   }>,
-  pricelist: PricelistEntry[],
+  items: ItemEntry[],
   extraction?: any,
   deviceContextOverride?: DeviceContext,
 ): Promise<QuoteLineMatch[]> {
-  const byCode = new Map<string, PricelistEntry[]>();
-  for (const entry of pricelist) {
+  const byCode = new Map<string, ItemEntry[]>();
+  for (const entry of items) {
     const key = entry.countryCode;
     if (!byCode.has(key)) byCode.set(key, []);
     byCode.get(key)!.push(entry);
@@ -166,8 +305,6 @@ export async function matchLineItems(
     if (extraction || deviceContextOverride) {
       let profile;
       if (deviceContextOverride) {
-        // Use enriched device context (user-edited global fields)
-        // merged with per-line fields (country, service_type, model)
         profile = {
           country_code: code,
           scheme: item.service_type || 'new',
